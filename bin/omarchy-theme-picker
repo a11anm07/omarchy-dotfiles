@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Open the visual picker directly, bypassing the main menu's route handling.
+theme=$(omarchy theme switcher)
+if [[ -n $theme ]]; then
+  omarchy theme set "$theme"
+fi

@@ -1,0 +1,67 @@
+diff --git a/Spotlight.qml b/Spotlight.qml
+index 72e4d37..218ace2 100644
+--- a/Spotlight.qml
++++ b/Spotlight.qml
+@@ -3452,14 +3452,26 @@ Item {
+               width: Style.space(20)
+               height: Style.space(20)
+               fillMode: Image.PreserveAspectFit
+-              sourceSize.width: width * Screen.devicePixelRatio
+-              sourceSize.height: height * Screen.devicePixelRatio
++              smooth: true
++              mipmap: true
++              // Decode at 2x the real window DPR with mipmaps (4x SSAA) and snap
++              // the icon onto the physical pixel grid to avoid fractional-scale blur.
++              readonly property real effectiveDpr: (panel && panel.devicePixelRatio > 0)
++                ? panel.devicePixelRatio : Screen.devicePixelRatio
++              readonly property real rawX: card.x + root.listPadding + root.rowInset
++              readonly property real rawY: card.y + root.searchHeight + root.hairline + root.listPadding
++                + resultRow.y + (rowSurface.height - height) / 2
++              readonly property real snapX: Math.round(rawX * effectiveDpr) / effectiveDpr - rawX
++              readonly property real snapY: Math.round(rawY * effectiveDpr) / effectiveDpr - rawY
++              sourceSize.width: Math.round(width * effectiveDpr * 2)
++              sourceSize.height: Math.round(height * effectiveDpr * 2)
+               // Theme icons load on the GUI thread: Quickshell's image:// providers
+               // use QIcon, which isn't safe off the main thread (omacom/omarchy#16176).
+               asynchronous: !String(source).startsWith("image://")
+               anchors.left: rowSurface.left
+-              anchors.leftMargin: root.rowInset
++              anchors.leftMargin: root.rowInset + snapX
+               anchors.verticalCenter: rowSurface.verticalCenter
++              anchors.verticalCenterOffset: snapY
+             }
+ 
+             Text {
+diff --git a/ui/panels/PreviewPane.qml b/ui/panels/PreviewPane.qml
+index 282beac..698486a 100644
+--- a/ui/panels/PreviewPane.qml
++++ b/ui/panels/PreviewPane.qml
+@@ -1,4 +1,5 @@
+ import QtQuick
++import QtQuick.Window
+ import Quickshell.Wayland
+ import qs.Commons
+ import qs.Commons as Commons
+@@ -257,14 +258,19 @@ Item {
+         source: String(parent.block.source || "")
+         fillMode: Image.PreserveAspectFit
+         horizontalAlignment: Image.AlignLeft
++        smooth: true
++        mipmap: true
+         // Theme icons load on the GUI thread: Quickshell's image:// providers
+         // use QIcon, which isn't safe off the main thread (omacom/omarchy#16176).
+         // Bounded file thumbnails stay asynchronous.
+         asynchronous: !String(source).startsWith("image://")
+         cache: !String(source).startsWith("data:")
+-        // Fit decoded thumbnails to the available display size.
+-        sourceSize.width: Math.round(pane.width * Screen.devicePixelRatio)
+-        sourceSize.height: Math.round(Style.space(220) * Screen.devicePixelRatio)
++        // Fit decoded images to the real window DPR; decode app icons at 2x
++        // physical icon size (with mipmaps) for crisp supersampled edges.
++        readonly property real effectiveDpr: (pane.Window.window && pane.Window.window.devicePixelRatio > 0)
++          ? pane.Window.window.devicePixelRatio : Screen.devicePixelRatio
++        sourceSize.width: Math.round((parent.icon ? Style.space(56) * 2 : pane.width) * effectiveDpr)
++        sourceSize.height: Math.round((parent.icon ? Style.space(56) * 2 : Style.space(220)) * effectiveDpr)
+       }
+       Text {
+         anchors.centerIn: parent

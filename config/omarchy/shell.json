@@ -1,0 +1,71 @@
+{
+  "bar": {
+    "background": "none",
+    "id": "omarchy.bar",
+    "layout": {
+      "center": [],
+      "centerBegin": [],
+      "centerEnd": [
+        {
+          "id": "omarchy.system-update"
+        }
+      ],
+      "left": [
+        {
+          "id": "max.workspaces"
+        }
+      ],
+      "right": [
+        {
+          "id": "omarchy.indicators"
+        },
+        {
+          "id": "omarchy.keyboard-layout"
+        },
+        {
+          "id": "max.network"
+        },
+        {
+          "id": "omarchy.mv7plus"
+        },
+        {
+          "id": "max.audio"
+        },
+        {
+          "id": "max.power",
+          "showPercentage": false
+        },
+        {
+          "birthYear": 2007,
+          "format": "ddd d MMM HH:mm",
+          "formatAlt": "d MMMM 'W'ww yyyy",
+          "id": "max.clock",
+          "lifeExpectancy": 90,
+          "verticalFormat": "HH\n\u2014\nmm"
+        }
+      ],
+      "tray": []
+    },
+    "position": "top"
+  },
+  "disabledPlugins": [
+    "omarchy.lock",
+    "omarchy.dock"
+  ],
+  "dock": {
+    "visibility": "off"
+  },
+  "idle": {
+    "lock": 300,
+    "screensaver": 150
+  },
+  "plugins": [
+    {
+      "id": "io.github.maajix.spotlight"
+    },
+    {
+      "id": "jmihbay.better-lock"
+    }
+  ],
+  "version": 1
+}

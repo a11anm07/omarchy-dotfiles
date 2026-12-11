@@ -1,0 +1,30 @@
+#!/bin/bash
+
+# Fuzzy-find and remove installed Flatpak apps, then clean up unused runtimes.
+
+fzf_args=(
+  --multi
+  --delimiter '\t'
+  --with-nth '2,1'
+  --preview 'flatpak info {1}'
+  --preview-label='alt-p: toggle description, alt-j/k: scroll, tab: multi-select'
+  --preview-label-pos='bottom'
+  --preview-window 'down:65%:wrap'
+  --bind 'alt-p:toggle-preview'
+  --bind 'alt-d:preview-half-page-down,alt-u:preview-half-page-up'
+  --bind 'alt-k:preview-up,alt-j:preview-down'
+  --color 'pointer:red,marker:red'
+)
+
+app_ids=$(flatpak list --app --columns=application,name | sort -t$'\t' -k2 -f | fzf "${fzf_args[@]}" | cut -f1)
+
+if [[ -n $app_ids ]]; then
+  uninstall_args=(-y --noninteractive)
+  if gum confirm "Also delete the app data in ~/.var/app?" --default=false; then
+    uninstall_args+=(--delete-data)
+  fi
+
+  echo "$app_ids" | xargs flatpak uninstall "${uninstall_args[@]}"
+  flatpak uninstall --unused -y --noninteractive
+  omarchy-show-done
+fi

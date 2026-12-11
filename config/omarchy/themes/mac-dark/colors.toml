@@ -1,0 +1,48 @@
+# Mac Dark: neutral macOS graphite surfaces with Apple Dark System Blue accent.
+mode = "dark"
+
+accent = "#0A84FF"
+selection = "#244366"
+muted = "#6E6E73"
+
+background = "#1E1E1E"
+dark_background = "#161618"
+darker_background = "#111113"
+lighter_background = "#2C2C2E"
+
+foreground = "#F5F5F7"
+dark_foreground = "#98989D"
+light_foreground = "#E5E5EA"
+bright_foreground = "#FFFFFF"
+
+hyprland_active_border = "#0A84FF"
+hyprland_inactive_border = "#3A3A3C"
+
+red = "#FF6961"
+yellow = "#FFD426"
+orange = "#FFA033"
+green = "#30D158"
+cyan = "#64D2FF"
+blue = "#409CFF"
+magenta = "#DA8FFF"
+brown = "#AC8E68"
+
+bright_red = "#FF857D"
+bright_yellow = "#FFE066"
+bright_green = "#5DE27E"
+bright_cyan = "#8CE0FF"
+bright_blue = "#70B5FF"
+bright_magenta = "#E5B0FF"
+
+# Hand-tuned Papercraft app icon roles for a crisp, neutral dark macOS look.
+icon_main = "#0A84FF"
+icon_main_end = "#409CFF"
+icon_mark = "#5E5CE6"
+icon_paper = "#F5F5F7"
+icon_body = "#2C2C2E"
+icon_edge = "#48484A"
+icon_ink = "#7C7C82"
+icon_shadow = "#111113"
+icon_contrast = "#111113"
+icon_red = "#FF453A"
+icon_orange = "#FF9F0A"

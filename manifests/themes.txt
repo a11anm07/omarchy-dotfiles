@@ -1,0 +1,4 @@
+# Third-party Omarchy git themes installed via `omarchy theme install`.
+# Format: <theme-slug> <git-url>
+dos-moos https://github.com/HANCORE-linux/omarchy-dos-moos-theme.git
+ghost-pastel https://github.com/row-huh/omarchy-ghost-pastel-theme

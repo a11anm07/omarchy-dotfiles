@@ -1,0 +1,36 @@
+# Gulf Porsche: cream wallpaper with dark slate app surfaces.
+mode = "dark"
+
+accent = "#FE6D10"
+selection = "#345169"
+muted = "#8796A1"
+
+background = "#1C2531"
+dark_background = "#141B24"
+darker_background = "#10161D"
+lighter_background = "#2A3543"
+
+foreground = "#ECE9DD"
+dark_foreground = "#A0ADB6"
+light_foreground = "#CCD1D2"
+bright_foreground = "#FCFAF0"
+
+# The wallpaper's actual stripe colors are used for window borders.
+hyprland_active_border = "#FE6D10 #76D3FD #023075 45deg"
+hyprland_inactive_border = "#435165"
+
+red = "#F18B80"
+yellow = "#E9C477"
+orange = "#FE6D10"
+green = "#9BC98E"
+cyan = "#73D7E7"
+blue = "#76D3FD"
+magenta = "#C5A7DA"
+brown = "#C69C74"
+
+bright_red = "#FFA59D"
+bright_yellow = "#F9D992"
+bright_green = "#B5DFA5"
+bright_cyan = "#9BEDF4"
+bright_blue = "#A0E2FF"
+bright_magenta = "#E0C4F0"

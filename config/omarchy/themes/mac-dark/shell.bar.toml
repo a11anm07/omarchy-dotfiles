@@ -1,0 +1,10 @@
+# Frosted dark macOS menu bar. background-alpha stays >= 0.35 so Bar.qml's
+# glassy clamp (0.35) remains above bar-glassy.lua's ignore_alpha (0.3).
+[bar]
+background = "#1C1C1E"
+background-alpha = 0.92
+text = "#F5F5F7"
+active = "#FF6961"
+scale-with-font = true
+size-horizontal = 26
+size-vertical = 28

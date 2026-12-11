@@ -1,0 +1,9 @@
+# The navy racing stripe becomes a solid bar against the cream wallpaper.
+[bar]
+background = "#023075"
+background-alpha = 1.0
+text = "#FCFAF0"
+active = "#FE6D10"
+scale-with-font = true
+size-horizontal = 26
+size-vertical = 28

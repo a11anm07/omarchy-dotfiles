@@ -1,0 +1,5 @@
+# Third-party Omarchy shell plugins installed via `omarchy plugin add`.
+# Format: <plugin-id> <git-url>
+io.github.maajix.spotlight https://github.com/maajix/omarchy-spotlight.git
+jmihbay.better-lock https://github.com/jmihbay/omarchy-better-than-better-lock.git
+njpatel.omapager https://github.com/njpatel/omapager.git

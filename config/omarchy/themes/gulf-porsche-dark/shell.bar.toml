@@ -1,0 +1,9 @@
+# Navy stripe with cream lettering and orange status highlights.
+[bar]
+background = "#022F72"
+background-alpha = 1.0
+text = "#FAFAF1"
+active = "#FD6F13"
+scale-with-font = true
+size-horizontal = 26
+size-vertical = 28

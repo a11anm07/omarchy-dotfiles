@@ -1,0 +1,17 @@
+{
+  "webSuggestions": false,
+  "currencyRates": true,
+  "searchEngine": "g",
+  "defaultCurrency": "GBP",
+  "fileSearch": true,
+  "fileSearchAlways": true,
+  "clipboardSearch": true,
+  "learningEnabled": true,
+  "aiEnabled": false,
+  "aiProvider": "claude",
+  "aiModel": "",
+  "aiEffort": "",
+  "aiWebSearch": false,
+  "cardOpacity": 1.0,
+  "setupCompleted": true
+}

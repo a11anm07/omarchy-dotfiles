@@ -1,0 +1,9 @@
+*.bak
+*.bak.*
+*.orig
+*.rej
+*.otf
+*.ttf
+*.key
+.DS_Store
+__pycache__/

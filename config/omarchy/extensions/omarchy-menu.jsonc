@@ -1,0 +1,87 @@
+{
+  // Extend the Quickshell Omarchy menu with JSONC.
+  //
+  // IDs are object keys. The parent is inferred from the dotted id, so
+  // "personal.notes" appears under "personal", and "personal" appears on the
+  // root menu. Reuse an existing id to override/extend it.
+  //
+  // Fields:
+  //   icon        Nerd Font glyph shown in the icon column.
+  //   label       Visible row title.
+  //   action      Shell command to run. If omitted, the row is a submenu.
+  //   target      Existing submenu id to open. Use for links/aliases.
+  //   provider    Runtime provider function/command returning JSON rows.
+  //   aliases     alternate `omarchy menu summon <name>` routes; also searchable.
+  //   description Optional subtitle and extra search text.
+  //   when        Shell condition; hide row when it fails.
+  //   checked     Shell condition; append ✓ when it succeeds.
+  //
+  // Examples:
+  // "personal": {"icon":"","label":"Personal"},
+  // "personal.notes": {"icon":"󰎞","label":"Notes","action":"omarchy-launch-editor ~/notes"},
+  // "personal.files": {"icon":"","label":"Files","action":"uwsm-app -- nautilus ~/Documents"},
+  //
+  // Only use provider when a provider_name function or command named "name"
+  // returns JSON rows. Static submenus only need dotted ids.
+  //
+  // Example: replace the default About action by reusing the same id. Existing
+  // fields are kept unless overridden.
+  // "about": {"icon":"","label":"About","action":"omarchy-launch-or-focus-tui \"zsh -c 'fastfetch; read -k 1'\""},
+  // Menu order comes from the defaults, and new ids are appended. To slot
+  // Flatpak in under AUR, hide the default entries that follow AUR and
+  // re-add them (as links for submenus) after Flatpak.
+  "install.webapp": {"when":"false"},
+  "install.tui": {"when":"false"},
+  "install.style": {"when":"false"},
+  "install.service": {"when":"false"},
+  "install.development": {"when":"false"},
+  "install.editor": {"when":"false"},
+  "install.terminal": {"when":"false"},
+  "install.browser": {"when":"false"},
+  "install.ai": {"when":"false"},
+  "install.gaming": {"when":"false"},
+  "install.windows": {"when":"false"},
+  "install.preinstalls": {"when":"false"},
+
+  "install.flatpak": {"icon":"󰏖","label":"Flatpak","description":"Fuzzy-find and install apps from Flathub","action":"xdg-terminal-exec --app-id=org.omarchy.terminal flatpak-fzf-install"},
+  "install.my-webapp": {"icon":"","label":"Web App","action":"omarchy-launch-floating-terminal-with-presentation omarchy-webapp-install"},
+  "install.my-tui": {"icon":"","label":"TUI","action":"omarchy-launch-floating-terminal-with-presentation omarchy-tui-install"},
+  "install.my-style": {"icon":"","label":"Style","target":"install.style"},
+  "install.my-service": {"icon":"","label":"Service","target":"install.service"},
+  "install.my-development": {"icon":"󰵮","label":"Development","target":"install.development"},
+  "install.my-editor": {"icon":"","label":"Editor","target":"install.editor"},
+  "install.my-terminal": {"icon":"","label":"Terminal","target":"install.terminal"},
+  "install.my-browser": {"icon":"","label":"Browser","target":"install.browser"},
+  "install.my-ai": {"icon":"󱚤","label":"AI","target":"install.ai"},
+  "install.my-gaming": {"icon":"","label":"Gaming","target":"install.gaming"},
+  "install.my-windows": {"icon":"󰍲","label":"Windows","when":"[[ ! -f $HOME/.local/share/applications/windows-vm.desktop ]]","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-windows-vm install'"},
+  "install.my-preinstalls": {"icon":"󰏓","label":"Preinstalls","when":"[[ -f $HOME/.local/state/omarchy/preinstalls-removed ]]","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-preinstalls"},
+  // Same trick for the Remove menu: hide the defaults after Package and
+  // re-add them after Flatpak.
+  "remove.webapp": {"when":"false"},
+  "remove.tui": {"when":"false"},
+  "remove.development": {"when":"false"},
+  "remove.theme": {"when":"false"},
+  "remove.browser": {"when":"false"},
+  "remove.dictation": {"when":"false"},
+  "remove.gaming": {"when":"false"},
+  "remove.service": {"when":"false"},
+  "remove.windows": {"when":"false"},
+  "remove.preinstalls": {"when":"false"},
+  "remove.security": {"when":"false"},
+  "remove.ai": {"when":"false"},
+
+  "remove.flatpak": {"icon":"󰏖","label":"Flatpak","description":"Fuzzy-find and remove installed Flatpak apps","when":"command -v flatpak","action":"xdg-terminal-exec --app-id=org.omarchy.terminal flatpak-fzf-remove"},
+  "remove.my-webapp": {"icon":"","label":"Web App","when":"grep -qE '^Exec=.*(omarchy-launch-webapp|omarchy-webapp-handler)' $HOME/.local/share/applications/*.desktop","action":"omarchy-webapp-remove"},
+  "remove.my-tui": {"icon":"","label":"TUI","when":"grep -qE '^Exec=.*(\\$TERMINAL|xdg-terminal-exec).*-e' $HOME/.local/share/applications/*.desktop","action":"omarchy-tui-remove"},
+  "remove.my-development": {"icon":"󰵮","label":"Development","target":"remove.development"},
+  "remove.my-theme": {"icon":"󰸌","label":"Theme","action":"omarchy-theme-remove"},
+  "remove.my-browser": {"icon":"","label":"Browser","target":"remove.browser"},
+  "remove.my-dictation": {"icon":"","label":"Dictation","when":"omarchy-pkg-present voxtype-bin","action":"omarchy-launch-floating-terminal-with-presentation omarchy-voxtype-remove"},
+  "remove.my-gaming": {"icon":"","label":"Gaming","target":"remove.gaming"},
+  "remove.my-service": {"icon":"","label":"Services","target":"remove.service"},
+  "remove.my-windows": {"icon":"󰍲","label":"Windows","when":"[[ -f $HOME/.local/share/applications/windows-vm.desktop ]]","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-windows-vm remove'"},
+  "remove.my-preinstalls": {"icon":"󰏓","label":"Preinstalls","when":"[[ ! -f $HOME/.local/state/omarchy/preinstalls-removed ]]","action":"omarchy-launch-floating-terminal-with-presentation omarchy-remove-preinstalls"},
+  "remove.my-security": {"icon":"","label":"Security","target":"remove.security"},
+  "remove.my-ai": {"icon":"󱚤","label":"AI","target":"remove.ai"},
+}
