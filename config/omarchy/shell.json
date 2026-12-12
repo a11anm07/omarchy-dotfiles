@@ -33,10 +33,10 @@
           "id": "max.control-center"
         },
         {
+          "id": "max.clock",
           "birthYear": 2007,
           "format": "ddd d MMM HH:mm",
           "formatAlt": "d MMMM 'W'ww yyyy",
-          "id": "max.clock",
           "lifeExpectancy": 90,
           "verticalFormat": "HH\n—\nmm"
         }
