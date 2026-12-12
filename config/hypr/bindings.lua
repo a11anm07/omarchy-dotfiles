@@ -93,6 +93,9 @@ for workspace = 1, 10 do
   o.bind("SUPER + CTRL + ALT + code:" .. numpad_workspace_codes[workspace], "Swap workspace with " .. workspace .. " (numpad)", swap)
 end
 
+-- Toggle Focus Mode (Do Not Disturb + Stay Awake).
+o.bind("SUPER + D", "Focus mode", os.getenv("HOME") .. "/.local/bin/omarchy-focus-mode")
+
 -- >>> spotlight setup tour (managed; rerun via "Run Setup Tour") >>>
 o.bind("ALT + SPACE", "Spotlight", "omarchy-shell shell toggle io.github.maajix.spotlight '{}'")
 -- <<< spotlight setup tour <<<

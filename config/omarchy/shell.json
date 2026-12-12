@@ -23,17 +23,14 @@
           "id": "omarchy.keyboard-layout"
         },
         {
-          "id": "max.network"
-        },
-        {
           "id": "omarchy.mv7plus"
-        },
-        {
-          "id": "max.audio"
         },
         {
           "id": "max.power",
           "showPercentage": false
+        },
+        {
+          "id": "max.control-center"
         },
         {
           "birthYear": 2007,
@@ -41,7 +38,7 @@
           "formatAlt": "d MMMM 'W'ww yyyy",
           "id": "max.clock",
           "lifeExpectancy": 90,
-          "verticalFormat": "HH\n\u2014\nmm"
+          "verticalFormat": "HH\n—\nmm"
         }
       ],
       "tray": []

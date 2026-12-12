@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "max.control-center",
+  "name": "Control Center",
+  "version": "1.0.0",
+  "author": "max",
+  "description": "Unified macOS-style Control Center for Wi-Fi, Bluetooth, and Sound",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Control Center",
+    "description": "Unified macOS-style Control Center for Wi-Fi, Bluetooth, and Sound",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

@@ -86,13 +86,13 @@ sync_file "$CONFIG_HOME/omarchy/hooks/theme-set.d/10-owe-sync" "$REPO_DIR/config
 [[ -f "$REPO_DIR/config/omarchy/hooks/theme-set.d/10-owe-sync" ]] && chmod +x "$REPO_DIR/config/omarchy/hooks/theme-set.d/10-owe-sync"
 
 log "Syncing helper scripts from $BIN_HOME..."
-for s in omarchy-theme-picker flatpak-fzf-install flatpak-fzf-remove; do
+for s in omarchy-theme-picker omarchy-focus-mode flatpak-fzf-install flatpak-fzf-remove; do
   sync_file "$BIN_HOME/$s" "$REPO_DIR/bin/$s"
   [[ -f "$REPO_DIR/bin/$s" ]] && chmod +x "$REPO_DIR/bin/$s"
 done
 
-log "Syncing 7 custom max.* plugins..."
-for p in max.audio max.bluetooth max.clock max.lock max.network max.power max.workspaces; do
+log "Syncing 8 custom max.* plugins..."
+for p in max.audio max.bluetooth max.clock max.control-center max.lock max.network max.power max.workspaces; do
   sync_dir "$CONFIG_HOME/omarchy/plugins/$p" "$REPO_DIR/config/omarchy/plugins/$p"
 done
 

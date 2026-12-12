@@ -33,15 +33,16 @@ Every overwritten file is automatically backed up to `~/.config/omarchy/backups/
   - `mac-dark` (`Mac Dark`) & `mac-light` (`Mac Light`) — neutral Apple surfaces, macOS System Blue accents, squircle rounding (`10`, power `3`), soft shadows, 1px hairline borders, frosted overlays, tuned `Papercraft` `icon_*` roles, and curated atmospheric landscape wallpapers.
   - `gulf-porsche` & `gulf-porsche-dark`.
 - **Custom Omarchy shell plugins (`config/omarchy/plugins/max.*`):**
+  - `max.control-center` — unified macOS-style Control Center (`switch.2` vector icon) with drill-down Wi-Fi, Bluetooth, and Sound controls.
   - `max.power` — rounded white battery pill with centered `11px` black percentage and right-side charging bolt.
-  - `max.network`, `max.bluetooth`, `max.audio` — GPU-antialiased `Shape.CurveRenderer` macOS menu bar icons.
+  - `max.network`, `max.bluetooth`, `max.audio` — GPU-antialiased `Shape.CurveRenderer` macOS menu bar icons (kept as standalone backups).
   - `max.clock` — right-aligned `SF Pro Text` macOS date/time (`ddd d MMM HH:mm`).
   - `max.workspaces` — active workspace `10px` dot aligned with `SF Pro Text` numerals.
   - `max.lock` — custom lock plugin.
 - **Omarchy, Hyprland & helper scripts:**
   - `shell.json`, `spotlight.json`, `defaults/agent`, `extensions/omarchy-menu.jsonc`, `hooks/theme-set.d/10-owe-sync`.
   - `hypr/{hyprland,bindings,input,looknfeel,cursors}.lua` (with Intel `LIBVA_DRIVER_NAME=iHD` guarded against non-Intel & NVIDIA-display machines, and `monitors.lua.example` kept opt-in).
-  - `bin/` → `~/.local/bin/`: `omarchy-theme-picker`, `flatpak-fzf-install`, `flatpak-fzf-remove` (used by `bindings.lua` and `omarchy-menu.jsonc`).
+  - `bin/` → `~/.local/bin/`: `omarchy-theme-picker`, `omarchy-focus-mode` (`SUPER + D` DND + Stay-Awake toggle), `flatpak-fzf-install`, `flatpak-fzf-remove` (used by `bindings.lua` and `omarchy-menu.jsonc`).
 - **Fonts, cursors, terminal & apps:**
   - `fontconfig/conf.d/99-sf-pro-sans.conf` & `uwsm/env.d/99-sf-pro-menu.conf` (reversible SF Pro UI sans-serif + menu/Spotlight font; keeps `monospace` on `JetBrainsMono Nerd Font`).
   - Bundled GPLv3 `icons/macOS-hypr` Hyprcursor theme; `install.sh` fetches `ful1e5/apple_cursor` v2.0.1 for XCursor.

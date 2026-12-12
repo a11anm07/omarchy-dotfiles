@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# One-key Focus Mode for Omarchy: toggles Do Not Disturb + Stay Awake together.
+# Set HIDE_BAR=1 (or pass --hide-bar) to also hide the top bar while Focus Mode is active.
+# Keeping the bar visible by default lets omarchy.indicators display active DND/stay-awake state.
+# HIDE_BAR=1
+
+HIDE_BAR="${HIDE_BAR:-0}"
+OMARCHY_SHELL_BIN="${OMARCHY_SHELL_BIN:-omarchy-shell}"
+OMARCHY_BIN="${OMARCHY_BIN:-omarchy}"
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
+FLAG_FILE="$STATE_DIR/focus-mode"
+BAR_FLAG_FILE="$STATE_DIR/focus-mode-bar-hidden"
+STAY_AWAKE_FILE="$STATE_DIR/indicators/stay-awake"
+
+ACTION="toggle"
+while (( $# > 0 )); do
+  case "$1" in
+    --hide-bar)
+      HIDE_BAR=1
+      ;;
+    toggle|on|off|status)
+      ACTION="$1"
+      ;;
+    -h|--help)
+      printf 'Usage: omarchy-focus-mode [--hide-bar] [toggle|on|off|status]\n'
+      exit 0
+      ;;
+    *)
+      printf 'Unknown argument: %s\n' "$1" >&2
+      exit 1
+      ;;
+  esac
+  shift
+done
+
+dnd_enabled() {
+  local state
+  state="$("$OMARCHY_SHELL_BIN" notifications isDnd 2>/dev/null || true)"
+  [[ "${state,,}" == "on" ]]
+}
+
+stay_awake_enabled() {
+  [[ -f "$STAY_AWAKE_FILE" ]]
+}
+
+is_focus_active() {
+  local dnd=0 awake=0
+  dnd_enabled && dnd=1
+  stay_awake_enabled && awake=1
+
+  if [[ -f "$FLAG_FILE" ]] && (( dnd == 1 || awake == 1 )); then
+    return 0
+  fi
+  if (( dnd == 1 && awake == 1 )); then
+    return 0
+  fi
+  return 1
+}
+
+enable_focus() {
+  mkdir -p "$STATE_DIR"
+  "$OMARCHY_SHELL_BIN" notifications setDnd on >/dev/null
+  "$OMARCHY_BIN" toggle idle stay-awake >/dev/null
+  if [[ "$HIDE_BAR" == "1" ]]; then
+    "$OMARCHY_BIN" toggle bar on >/dev/null
+    touch "$BAR_FLAG_FILE"
+  fi
+  touch "$FLAG_FILE"
+  "$OMARCHY_SHELL_BIN" -q omarchy.indicators refresh 2>/dev/null || true
+}
+
+disable_focus() {
+  "$OMARCHY_SHELL_BIN" notifications setDnd off >/dev/null
+  "$OMARCHY_BIN" toggle idle allow-idle >/dev/null
+  if [[ -f "$BAR_FLAG_FILE" ]]; then
+    "$OMARCHY_BIN" toggle bar off >/dev/null
+    rm -f "$BAR_FLAG_FILE"
+  fi
+  rm -f "$FLAG_FILE"
+  "$OMARCHY_SHELL_BIN" -q omarchy.indicators refresh 2>/dev/null || true
+}
+
+case "$ACTION" in
+  status)
+    if is_focus_active; then
+      printf 'on\n'
+    else
+      printf 'off\n'
+    fi
+    ;;
+  on)
+    enable_focus
+    ;;
+  off)
+    disable_focus
+    ;;
+  toggle)
+    if is_focus_active; then
+      disable_focus
+    else
+      rm -f "$FLAG_FILE" "$BAR_FLAG_FILE"
+      enable_focus
+    fi
+    ;;
+esac
