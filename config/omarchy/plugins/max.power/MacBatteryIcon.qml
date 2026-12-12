@@ -3,7 +3,8 @@ import QtQuick.Shapes
 import qs.Commons
 import qs.Commons as Commons
 
-// Sleek 2:1 elongated rounded pill following the adaptive bar foreground color,
+// Sleek 2:1 elongated rounded pill following the adaptive bar foreground color
+// (turning Apple System Red with white numerals at <= 20% while discharging),
 // with high-contrast optically centered percentage (and charging bolt while charging).
 Item {
   id: root
@@ -12,12 +13,15 @@ Item {
   property bool charging: false
   property bool discharging: true
   property color color: Commons.Color.foreground
+  property int lowThreshold: 20
 
   readonly property real s: Style.fontScale
   readonly property real clampedFraction: Math.max(0, Math.min(1, isFinite(fraction) ? fraction : 0))
   readonly property int percentValue: Math.round(clampedFraction * 100)
-  readonly property bool isLightPill: Util.luminance(root.color) >= 0.35
-  readonly property color inkColor: isLightPill ? "#000000" : "#FFFFFF"
+  readonly property bool isLow: discharging && !charging && percentValue <= lowThreshold
+  readonly property color pillColor: isLow ? "#FF3B30" : root.color
+  readonly property bool isLightPill: !isLow && Util.luminance(root.color) >= 0.35
+  readonly property color inkColor: isLow ? "#FFFFFF" : (isLightPill ? "#000000" : "#FFFFFF")
 
   width: Math.max(Math.round(30 * s), Math.ceil(pillContent.implicitWidth + 14 * s))
   height: Math.round(15 * s)
@@ -27,9 +31,11 @@ Item {
   Rectangle {
     anchors.fill: parent
     radius: height / 2
-    color: root.color
+    color: root.pillColor
     border.width: 1
-    border.color: root.isLightPill ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(1, 1, 1, 0.18)
+    border.color: root.isLow
+      ? Qt.rgba(0, 0, 0, 0.16)
+      : (root.isLightPill ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(1, 1, 1, 0.18))
     antialiasing: true
 
     Behavior on color { ColorAnimation { duration: Style.duration(160) } }
