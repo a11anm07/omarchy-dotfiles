@@ -3,8 +3,8 @@ import QtQuick.Shapes
 import qs.Commons
 import qs.Commons as Commons
 
-// Sleek 2:1 elongated rounded white pill with optically centered black
-// battery percentage (and a tiny charging bolt beside it while charging).
+// Sleek 2:1 elongated rounded pill following the adaptive bar foreground color,
+// with high-contrast optically centered percentage (and charging bolt while charging).
 Item {
   id: root
 
@@ -16,6 +16,8 @@ Item {
   readonly property real s: Style.fontScale
   readonly property real clampedFraction: Math.max(0, Math.min(1, isFinite(fraction) ? fraction : 0))
   readonly property int percentValue: Math.round(clampedFraction * 100)
+  readonly property bool isLightPill: Util.luminance(root.color) >= 0.35
+  readonly property color inkColor: isLightPill ? "#000000" : "#FFFFFF"
 
   width: Math.max(Math.round(30 * s), Math.ceil(pillContent.implicitWidth + 14 * s))
   height: Math.round(15 * s)
@@ -25,10 +27,12 @@ Item {
   Rectangle {
     anchors.fill: parent
     radius: height / 2
-    color: "#FFFFFF"
+    color: root.color
     border.width: 1
-    border.color: Qt.rgba(0, 0, 0, 0.14)
+    border.color: root.isLightPill ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(1, 1, 1, 0.18)
     antialiasing: true
+
+    Behavior on color { ColorAnimation { duration: Style.duration(160) } }
   }
 
   TextMetrics {
@@ -55,13 +59,15 @@ Item {
       id: percentText
       textFormat: Text.PlainText
       text: Commons.I18n.formatNumber(root.percentValue)
-      color: "#000000"
+      color: root.inkColor
       font.family: "SF Pro Text"
       font.pixelSize: Math.max(9, Math.round(11 * root.s))
       font.weight: Font.DemiBold
       anchors.verticalCenter: parent.verticalCenter
       anchors.verticalCenterOffset: root.opticalYOffset
       renderType: Text.NativeRendering
+
+      Behavior on color { ColorAnimation { duration: Style.duration(160) } }
     }
 
     Shape {
@@ -73,7 +79,7 @@ Item {
       antialiasing: true
 
       ShapePath {
-        fillColor: "#000000"
+        fillColor: root.inkColor
         strokeWidth: 0
         startX: 4.1 * root.s; startY: 0.4 * root.s
         PathLine { x: 0.6 * root.s; y: 5.4 * root.s }
