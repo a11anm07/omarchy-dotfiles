@@ -5,9 +5,11 @@ import qs.Commons as Commons
 import qs.Ui
 import "NetworkModel.js" as NetworkModel
 
-// Wi-Fi drill-down sub-view: back navigation, radio switch, optional Ethernet
-// and captive-portal banners, and scrollable Known/Other networks with inline
-// passphrase entry. Consumes primitives-only `controller.wifiRows`.
+// Full-featured Wi-Fi / Network drill-down view inside Control Center:
+// back navigation, QR share & Speed Test buttons, radio switch, live telemetry
+// grid (ping, loss, rates, totals, copyable IP & gateway), Wi-Fi band selector,
+// DNS provider selector, captive portal banner, and scrollable network list
+// with inline passphrase + show/hide toggle.
 Column {
   id: root
 
@@ -19,10 +21,20 @@ Column {
   readonly property color cardFill: Util.alpha(fg, 0.055)
   readonly property color cardBorder: Util.alpha(fg, 0.11)
   readonly property string backGlyph: Commons.I18n.rightToLeft ? "\u203A" : "\u2039"
+  readonly property string headerTitle: {
+    if (controller.networkKind === "ethernet") {
+      return controller.ethernetSpeed !== ""
+        ? root.strings.t("cc.ethernet") + " (" + controller.ethernetSpeed + ")"
+        : root.strings.t("cc.ethernet")
+    }
+    if (controller.networkKind === "wifi" && controller.connectedSsid !== "")
+      return controller.connectedSsid
+    return root.strings.t("cc.wifi")
+  }
 
   spacing: Style.space(8)
 
-  // Header: Back button + Title + Wi-Fi ToggleSwitch
+  // Header: Back + Title + QR Code + Speed Test + Wi-Fi ToggleSwitch
   RowLayout {
     width: parent.width
     spacing: Style.space(6)
@@ -51,17 +63,76 @@ Column {
 
     PlainText {
       Layout.fillWidth: true
-      text: root.strings.t("cc.wifi")
+      text: root.headerTitle
       color: root.fg
       font.pixelSize: Style.font.subtitle
       font.bold: true
     }
 
-    PlainText {
-      visible: root.controller.wifiScanning && root.controller.wifiEnabled
-      text: root.strings.t("cc.wifi.scanning")
-      color: root.mutedFg
-      font.pixelSize: Style.font.caption
+    // Share Wi-Fi QR code button
+    Rectangle {
+      id: qrBtn
+      visible: root.controller.canShareWifi
+      implicitWidth: Style.space(28)
+      implicitHeight: Style.space(26)
+      radius: Style.space(7)
+      color: qrMouse.containsMouse ? Util.alpha(root.fg, 0.14) : Util.alpha(root.fg, 0.07)
+      border.width: 1
+      border.color: qrMouse.containsMouse ? Util.alpha(root.fg, 0.22) : root.cardBorder
+
+      PlainText {
+        anchors.centerIn: parent
+        text: "\u{F0432}"
+        color: root.fg
+        font.pixelSize: Style.font.subtitle + 2
+      }
+
+      MouseArea {
+        id: qrMouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.controller.summonWifiQr()
+      }
+
+      PanelToolTip {
+        visible: qrMouse.containsMouse
+        text: root.strings.t("cc.wifi.showQrCode")
+        fontFamily: Style.font.family
+      }
+    }
+
+    // Run Speed Test button
+    Rectangle {
+      id: speedBtn
+      visible: root.controller.canRunSpeedTest
+      implicitWidth: Style.space(28)
+      implicitHeight: Style.space(26)
+      radius: Style.space(7)
+      color: speedMouse.containsMouse ? Util.alpha(root.fg, 0.14) : Util.alpha(root.fg, 0.07)
+      border.width: 1
+      border.color: speedMouse.containsMouse ? Util.alpha(root.fg, 0.22) : root.cardBorder
+
+      PlainText {
+        anchors.centerIn: parent
+        text: "\u{F04C5}"
+        color: root.fg
+        font.pixelSize: Style.font.subtitle + 2
+      }
+
+      MouseArea {
+        id: speedMouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.controller.summonSpeedTest()
+      }
+
+      PanelToolTip {
+        visible: speedMouse.containsMouse
+        text: root.strings.t("cc.wifi.runSpeedTest")
+        fontFamily: Style.font.family
+      }
     }
 
     ToggleSwitch {
@@ -74,49 +145,11 @@ Column {
     }
   }
 
-  // Ethernet active banner
-  Rectangle {
-    visible: root.controller.networkKind === "ethernet"
-    width: parent.width
-    height: Style.space(34)
-    radius: Math.max(Style.cornerRadius, Style.space(8))
-    color: Util.alpha(Commons.Color.accent, 0.14)
-    border.width: 1
-    border.color: Util.alpha(Commons.Color.accent, 0.32)
-
-    RowLayout {
-      anchors.fill: parent
-      anchors.leftMargin: Style.space(10)
-      anchors.rightMargin: Style.space(10)
-      spacing: Style.space(8)
-
-      MacNetworkIcon {
-        kind: "ethernet"
-        color: Commons.Color.accent
-      }
-
-      PlainText {
-        Layout.fillWidth: true
-        text: root.strings.t("cc.ethernet")
-        color: root.fg
-        font.pixelSize: Style.font.body
-        font.bold: true
-      }
-
-      PlainText {
-        visible: root.controller.ethernetSpeed !== ""
-        text: root.controller.ethernetSpeed
-        color: root.mutedFg
-        font.pixelSize: Style.font.caption
-      }
-    }
-  }
-
   // Captive portal / limited connectivity banner
   Rectangle {
     visible: root.controller.hasCaptivePortal || root.controller.networkLimited
     width: parent.width
-    height: Style.space(34)
+    height: Style.space(32)
     radius: Math.max(Style.cornerRadius, Style.space(8))
     color: Util.alpha(Commons.Color.warning, portalMouse.containsMouse ? 0.24 : 0.15)
     border.width: 1
@@ -156,11 +189,250 @@ Column {
     }
   }
 
-  // Empty / Off state
+  // Live Connection Details card (Ping, Packet Loss, Rates, Totals, Copyable IP & Gateway)
+  Rectangle {
+    visible: root.controller.hasConnectionDetails
+    width: parent.width
+    implicitHeight: detailsGrid.implicitHeight + Style.space(16)
+    radius: Math.max(Style.cornerRadius, Style.space(9))
+    color: root.cardFill
+    border.width: 1
+    border.color: root.cardBorder
+
+    GridLayout {
+      id: detailsGrid
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      anchors.leftMargin: Style.space(10)
+      anchors.rightMargin: Style.space(10)
+      columns: 4
+      columnSpacing: Style.space(10)
+      rowSpacing: Style.space(4)
+
+      StatLabel { text: root.strings.t("cc.wifi.ping") }
+      StatValue {
+        text: root.controller.formatPingLatency(root.controller.internetPingLatency)
+        color: root.controller.hasInternetPing && root.controller.internetPingPacketLoss > 0
+          ? Commons.Color.urgent : root.fg
+      }
+      StatLabel { text: root.strings.t("cc.wifi.packetLoss") }
+      StatValue {
+        text: root.controller.formatPacketLoss(root.controller.internetPingPacketLoss)
+        color: root.controller.hasInternetPing && root.controller.internetPingPacketLoss > 0
+          ? Commons.Color.urgent : root.fg
+      }
+
+      StatLabel { text: root.strings.t("cc.wifi.receiving") }
+      StatValue {
+        text: root.controller.hasTransferStats ? root.controller.formatRate(root.controller.downloadRate) : "--"
+      }
+      StatLabel { text: root.strings.t("cc.wifi.sending") }
+      StatValue {
+        text: root.controller.hasTransferStats ? root.controller.formatRate(root.controller.uploadRate) : "--"
+      }
+
+      StatLabel { text: root.strings.t("cc.wifi.downloaded") }
+      StatValue {
+        text: root.controller.hasTransferStats
+          ? root.controller.formatBytes(parseFloat(root.controller.networkInfo.rx_bytes || "0"))
+          : "--"
+      }
+      StatLabel { text: root.strings.t("cc.wifi.uploaded") }
+      StatValue {
+        text: root.controller.hasTransferStats
+          ? root.controller.formatBytes(parseFloat(root.controller.networkInfo.tx_bytes || "0"))
+          : "--"
+      }
+
+      StatLabel { text: root.strings.t("cc.wifi.ipAddress") }
+      CopyableStatValue {
+        field: "ip"
+        rawValue: root.controller.networkInfo.ip || ""
+        tooltip: root.strings.t("cc.wifi.copyIp")
+      }
+      StatLabel { text: root.strings.t("cc.wifi.gateway") }
+      CopyableStatValue {
+        field: "gateway"
+        rawValue: root.controller.networkInfo.gateway || ""
+        tooltip: root.strings.t("cc.wifi.copyGateway")
+      }
+    }
+  }
+
+  // Wi-Fi Band Selector (shown when >1 band is available or a band is pinned)
+  Column {
+    visible: root.controller.canSelectBand
+    width: parent.width
+    spacing: Style.space(6)
+
+    RowLayout {
+      width: parent.width
+      spacing: Style.space(6)
+
+      PanelSectionHeader {
+        Layout.fillWidth: true
+        text: root.controller.bandSectionTitle
+        foreground: root.fg
+        topPadding: Style.space(2)
+      }
+
+      PlainText {
+        text: root.strings.t("cc.wifi.bandAuto")
+        color: root.mutedFg
+        font.pixelSize: Style.font.caption
+      }
+
+      ToggleSwitch {
+        id: bandAutoToggle
+        trackHeight: Style.space(16)
+        cursorPad: Style.space(2)
+        checked: !root.controller.bandPinned
+        busy: root.controller.bandBusy
+        foreground: root.fg
+        accent: Commons.Color.accent
+        onToggled: root.controller.toggleBandAuto()
+
+        PanelToolTip {
+          visible: bandAutoToggle.containsMouse
+          text: root.controller.bandPinned
+            ? root.strings.t("cc.wifi.bandAutoTooltip")
+            : root.strings.t("cc.wifi.stayOnBand").arg(root.controller.bandLabel(root.controller.bandCurrent))
+          fontFamily: Style.font.family
+        }
+      }
+    }
+
+    Item {
+      width: parent.width
+      clip: true
+      visible: height > 0
+      height: root.controller.bandPillsVisible ? bandRow.implicitHeight : 0
+      opacity: root.controller.bandPillsVisible ? 1 : 0
+
+      Behavior on height { NumberAnimation { duration: Style.duration(140); easing.type: Easing.OutCubic } }
+      Behavior on opacity { NumberAnimation { duration: Style.duration(140); easing.type: Easing.OutCubic } }
+
+      Row {
+        id: bandRow
+        width: parent.width
+        spacing: Style.space(6)
+        readonly property int count: Math.max(1, root.controller.bandAvailable.length)
+        readonly property real cellW: (width - spacing * (count - 1)) / count
+
+        Repeater {
+          model: root.controller.bandAvailable
+
+          delegate: Rectangle {
+            id: bandPill
+            required property string modelData
+            readonly property bool isCurrent: root.controller.bandCurrent === modelData
+            readonly property bool isSelected: root.controller.bandEffective === modelData
+
+            width: bandRow.cellW
+            height: Style.space(26)
+            radius: Math.max(Style.cornerRadius, Style.space(7))
+            color: isSelected
+              ? Util.alpha(Commons.Color.accent, 0.24)
+              : (isCurrent ? Util.alpha(Commons.Color.accent, 0.12)
+                : (bandPillMouse.containsMouse ? Util.alpha(root.fg, 0.10) : root.cardFill))
+            border.width: 1
+            border.color: isSelected
+              ? Util.alpha(Commons.Color.accent, 0.55)
+              : (isCurrent ? Util.alpha(Commons.Color.accent, 0.30) : root.cardBorder)
+
+            PlainText {
+              anchors.centerIn: parent
+              text: root.controller.bandLabel(bandPill.modelData)
+              color: bandPill.isSelected || bandPill.isCurrent ? root.fg : root.mutedFg
+              font.pixelSize: Style.font.caption
+              font.bold: bandPill.isSelected
+            }
+
+            MouseArea {
+              id: bandPillMouse
+              anchors.fill: parent
+              enabled: !root.controller.netConfigBusy
+              hoverEnabled: true
+              cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+              onClicked: root.controller.setBand(bandPill.modelData)
+            }
+
+            PanelToolTip {
+              visible: bandPillMouse.containsMouse
+              text: root.controller.bandTooltip(bandPill.modelData)
+              fontFamily: Style.font.family
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // DNS Provider Selector
+  Column {
+    width: parent.width
+    spacing: Style.space(6)
+
+    PanelSectionHeader {
+      width: parent.width
+      text: root.strings.t("cc.wifi.dnsProvider")
+      foreground: root.fg
+      topPadding: Style.space(2)
+    }
+
+    Row {
+      id: dnsRow
+      width: parent.width
+      spacing: Style.space(6)
+      readonly property int count: Math.max(1, root.controller.dnsProviders.length)
+      readonly property real cellW: (width - spacing * (count - 1)) / count
+
+      Repeater {
+        model: root.controller.dnsProviders
+
+        delegate: Rectangle {
+          id: dnsPill
+          required property string modelData
+          readonly property bool isActive: root.controller.dnsEffective === modelData
+
+          width: dnsRow.cellW
+          height: Style.space(26)
+          radius: Math.max(Style.cornerRadius, Style.space(7))
+          color: isActive
+            ? Util.alpha(Commons.Color.accent, 0.22)
+            : (dnsMouse.containsMouse ? Util.alpha(root.fg, 0.10) : root.cardFill)
+          border.width: 1
+          border.color: isActive ? Util.alpha(Commons.Color.accent, 0.55) : root.cardBorder
+
+          PlainText {
+            anchors.centerIn: parent
+            width: parent.width - Style.space(8)
+            horizontalAlignment: Text.AlignHCenter
+            text: dnsPill.modelData === "Custom" ? root.strings.t("cc.wifi.dnsCustom") : dnsPill.modelData
+            color: dnsPill.isActive ? root.fg : root.mutedFg
+            font.pixelSize: Style.font.caption
+            font.bold: dnsPill.isActive
+          }
+
+          MouseArea {
+            id: dnsMouse
+            anchors.fill: parent
+            enabled: !root.controller.netConfigBusy
+            hoverEnabled: true
+            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: root.controller.setDns(dnsPill.modelData)
+          }
+        }
+      }
+    }
+  }
+
+  // Empty / Off state for Wi-Fi networks
   Item {
     visible: !root.controller.wifiEnabled || root.controller.wifiRows.length === 0
     width: parent.width
-    height: Style.space(52)
+    height: Style.space(44)
 
     PlainText {
       anchors.centerIn: parent
@@ -174,16 +446,21 @@ Column {
     }
   }
 
-  // Networks list
+  // Scrollable Wi-Fi networks list
   Flickable {
     id: wifiFlick
     visible: root.controller.wifiEnabled && root.controller.wifiRows.length > 0
     width: parent.width
-    height: Math.min(wifiListCol.implicitHeight, Style.space(300))
+    height: Math.min(wifiListCol.implicitHeight, Style.space(220))
     contentWidth: width
     contentHeight: wifiListCol.implicitHeight
     clip: true
     boundsBehavior: Flickable.StopAtBounds
+
+    WheelScroll {
+      flickable: wifiFlick
+      stepHeight: Style.space(42)
+    }
 
     Column {
       id: wifiListCol
@@ -265,8 +542,15 @@ Column {
                   spacing: Style.space(8)
 
                   PlainText {
-                    text: NetworkModel.wifiIconFor(netDelegate.modelData.signal)
-                    color: netDelegate.modelData.connected ? Commons.Color.accent : root.fg
+                    text: NetworkModel.connectionIcon(
+                      "wifi",
+                      netDelegate.modelData.signal,
+                      netDelegate.modelData.connected && root.controller.networkKind === "wifi"
+                        ? root.controller.connectivity : ""
+                    )
+                    color: netDelegate.modelData.connected
+                      ? (root.controller.networkRestricted ? Commons.Color.warning : Commons.Color.accent)
+                      : root.fg
                     font.pixelSize: Style.font.subtitle
                   }
 
@@ -276,7 +560,7 @@ Column {
 
                     PlainText {
                       width: parent.width
-                      text: netDelegate.modelData.ssid
+                      text: netDelegate.modelData.ssid || root.strings.t("cc.wifi.hidden")
                       color: root.fg
                       font.pixelSize: Style.font.body
                       font.bold: netDelegate.modelData.connected
@@ -360,15 +644,17 @@ Column {
                 }
               }
 
-              // Inline passphrase prompt
+              // Inline passphrase prompt with show/hide password toggle
               Column {
                 id: promptCol
+                property bool revealed: false
                 visible: netDelegate.showPasswordBox
                 width: parent.width
                 spacing: Style.space(6)
 
                 onVisibleChanged: {
                   if (visible) {
+                    revealed = false
                     identityField.text = root.controller.identityText
                     passField.text = root.controller.passwordText
                     Qt.callLater(function() {
@@ -377,6 +663,7 @@ Column {
                       else passField.forceActiveFocus()
                     })
                   } else {
+                    revealed = false
                     identityField.text = ""
                     passField.text = ""
                   }
@@ -396,18 +683,54 @@ Column {
                   onAccepted: passField.forceActiveFocus()
                 }
 
-                TextField {
-                  id: passField
+                RowLayout {
                   width: parent.width
-                  password: true
-                  verticalPadding: Style.space(4)
-                  placeholderText: root.strings.t("cc.wifi.passphrasePlaceholder")
-                  onTextChanged: {
-                    if (netDelegate.showPasswordBox && root.controller.passwordText !== text)
-                      root.controller.passwordText = text
+                  spacing: Style.space(6)
+
+                  TextField {
+                    id: passField
+                    Layout.fillWidth: true
+                    password: true
+                    revealed: promptCol.revealed
+                    verticalPadding: Style.space(4)
+                    placeholderText: root.strings.t("cc.wifi.passphrasePlaceholder")
+                    onTextChanged: {
+                      if (netDelegate.showPasswordBox && root.controller.passwordText !== text)
+                        root.controller.passwordText = text
+                    }
+                    Keys.onEscapePressed: root.controller.cancelPasswordPrompt()
+                    onAccepted: root.controller.submitPasswordPrompt()
                   }
-                  Keys.onEscapePressed: root.controller.cancelPasswordPrompt()
-                  onAccepted: root.controller.submitPasswordPrompt()
+
+                  Rectangle {
+                    implicitWidth: Style.space(26)
+                    implicitHeight: Style.space(26)
+                    radius: Style.space(6)
+                    color: eyeMouse.containsMouse ? Util.alpha(root.fg, 0.14) : Util.alpha(root.fg, 0.08)
+
+                    PlainText {
+                      anchors.centerIn: parent
+                      text: promptCol.revealed ? "\u{F0209}" : "\u{F0208}"
+                      color: root.fg
+                      font.pixelSize: Style.font.body
+                    }
+
+                    MouseArea {
+                      id: eyeMouse
+                      anchors.fill: parent
+                      hoverEnabled: true
+                      cursorShape: Qt.PointingHandCursor
+                      onClicked: promptCol.revealed = !promptCol.revealed
+                    }
+
+                    PanelToolTip {
+                      visible: eyeMouse.containsMouse
+                      text: promptCol.revealed
+                        ? root.strings.t("cc.wifi.hidePassword")
+                        : root.strings.t("cc.wifi.showPassword")
+                      fontFamily: Style.font.family
+                    }
+                  }
                 }
 
                 RowLayout {
@@ -473,6 +796,60 @@ Column {
           }
         }
       }
+    }
+  }
+
+  component StatLabel: PlainText {
+    color: root.mutedFg
+    font.pixelSize: Style.font.caption
+  }
+
+  component StatValue: PlainText {
+    Layout.fillWidth: true
+    horizontalAlignment: Text.AlignRight
+    color: root.fg
+    font.pixelSize: Style.font.caption
+  }
+
+  component CopyableStatValue: Item {
+    id: copyItem
+    required property string field
+    required property string rawValue
+    required property string tooltip
+
+    readonly property bool isCopied: root.controller.copiedField === field
+    readonly property bool canCopy: rawValue !== ""
+
+    Layout.fillWidth: true
+    implicitHeight: valText.implicitHeight
+    implicitWidth: valText.implicitWidth
+
+    PlainText {
+      id: valText
+      anchors.fill: parent
+      horizontalAlignment: Text.AlignRight
+      text: copyItem.isCopied
+        ? root.strings.t("cc.wifi.copied")
+        : (copyItem.canCopy ? copyItem.rawValue : "--")
+      color: copyItem.isCopied
+        ? Commons.Color.accent
+        : (copyMouse.containsMouse && copyItem.canCopy ? Commons.Color.accent : root.fg)
+      font.pixelSize: Style.font.caption
+    }
+
+    MouseArea {
+      id: copyMouse
+      anchors.fill: parent
+      enabled: copyItem.canCopy
+      hoverEnabled: enabled
+      cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+      onClicked: root.controller.copyNetworkValue(copyItem.field, copyItem.rawValue)
+    }
+
+    PanelToolTip {
+      visible: copyMouse.containsMouse && copyItem.canCopy && !copyItem.isCopied
+      text: copyItem.tooltip
+      fontFamily: Style.font.family
     }
   }
 }

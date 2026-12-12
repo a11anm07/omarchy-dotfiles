@@ -111,6 +111,45 @@ function shouldStopBluetoothDiscovery(wantDiscovery, owesDiscoveryStop, adapterD
   return !wantDiscovery && !!owesDiscoveryStop && !!adapterDiscovering && !siblingWantsDiscovery
 }
 
+function wifiQrSummonPayload(infoType, iface, ssid) {
+  var payload = {}
+  if (infoType === "wifi" && iface) {
+    payload.iface = String(iface)
+    if (ssid) payload.ssid = String(ssid)
+  }
+  return payload
+}
+
+function speedTestSummonPayload(infoType, ssid, ethernetLabel) {
+  if (infoType === "wifi") return { connection: ssid ? String(ssid) : "Wi-Fi" }
+  if (infoType === "ethernet") return { connection: ethernetLabel ? String(ethernetLabel) : "Ethernet" }
+  return {}
+}
+
+function canShareWifiNetwork(connectedNet, eapTypes) {
+  if (!connectedNet || !connectedNet.connected) return false
+  var blocked = Array.isArray(eapTypes) ? eapTypes : []
+  return blocked.indexOf(connectedNet.security) === -1
+}
+
+function dnsProvidersForRegion(region) {
+  return String(region || "global") === "cn"
+    ? ["DHCP", "AliDNS", "Custom"]
+    : ["DHCP", "Cloudflare", "Google", "Custom"]
+}
+
+function parseDnsRegionOutput(raw) {
+  var lines = String(raw || "").trim().split("\n")
+  return {
+    dnsProvider: (lines[0] || "").trim() || "DHCP",
+    region: (lines[1] || "").trim() || "global"
+  }
+}
+
+function copyClipboardArgs(value) {
+  return ["wl-copy", "--trim-newline", "--", String(value || "")]
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     neutralizeMarkup: neutralizeMarkup,
@@ -124,6 +163,12 @@ if (typeof module !== "undefined") {
     shouldUpdateWifiRows: shouldUpdateWifiRows,
     canSubmitWifiPassword: canSubmitWifiPassword,
     stderrFailReason: stderrFailReason,
-    shouldStopBluetoothDiscovery: shouldStopBluetoothDiscovery
+    shouldStopBluetoothDiscovery: shouldStopBluetoothDiscovery,
+    wifiQrSummonPayload: wifiQrSummonPayload,
+    speedTestSummonPayload: speedTestSummonPayload,
+    canShareWifiNetwork: canShareWifiNetwork,
+    dnsProvidersForRegion: dnsProvidersForRegion,
+    parseDnsRegionOutput: parseDnsRegionOutput,
+    copyClipboardArgs: copyClipboardArgs
   }
 }

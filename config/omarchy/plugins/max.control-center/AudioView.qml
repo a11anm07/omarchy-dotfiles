@@ -130,6 +130,11 @@ Column {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
 
+    WheelScroll {
+      flickable: audioFlick
+      stepHeight: Style.space(40)
+    }
+
     Column {
       id: devicesCol
       width: audioFlick.width

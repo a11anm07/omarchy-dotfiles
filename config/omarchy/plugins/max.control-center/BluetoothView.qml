@@ -106,6 +106,11 @@ Column {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
 
+    WheelScroll {
+      flickable: btFlick
+      stepHeight: Style.space(42)
+    }
+
     Column {
       id: btListCol
       width: btFlick.width

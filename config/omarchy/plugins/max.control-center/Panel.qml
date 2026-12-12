@@ -36,9 +36,14 @@ Panel {
 
   function openView(view) {
     if (view !== "home" && view !== "wifi" && view !== "bluetooth" && view !== "audio") view = "home"
-    if (activeView === "wifi" && view !== "wifi") cancelPasswordPrompt()
+    if (activeView === "wifi" && view !== "wifi") {
+      cancelPasswordPrompt()
+      resetNetworkTelemetry()
+    }
     activeView = view
     if (view === "wifi") {
+      checkConnectivity()
+      refreshNetworkMeta()
       refreshWifiList()
       syncWifiScanner()
     } else {
@@ -82,6 +87,61 @@ Panel {
   property var wifiRows: []
   property var scannerDevice: null
   property int activeApSignal: -1
+
+  // Live telemetry (throughput rates + ping latency / packet loss) polled while
+  // the Wi-Fi view is open via `omarchy-network-status --verbose`.
+  property real prevRxBytes: 0
+  property real prevTxBytes: 0
+  property real prevSampleTime: 0
+  property string prevIface: ""
+  property real downloadRate: 0
+  property real uploadRate: 0
+  property string pingIface: ""
+  property var routerPingSamples: []
+  property var internetPingSamples: []
+  property real routerPingLatency: -1
+  property real internetPingLatency: -1
+  property int internetPingPacketLoss: 0
+  readonly property int pingHistoryWindow: 24
+  readonly property int pingAverageWindow: 5
+  readonly property bool hasInternetPing: NetworkModel.internetPingReadable(internetPingSamples, connectivity)
+  readonly property bool hasTransferStats: networkInfo.rx_bytes !== undefined
+  readonly property bool hasConnectionDetails: !!networkInfo.iface || networkKind !== "disconnected" || switchingNetwork
+
+  // Wi-Fi band pinning (`omarchy-network-band` / `omarchy-network-wifi band`).
+  property string bandCurrent: ""
+  property string bandSelected: "auto"
+  property var bandAvailable: []
+  property string pendingBand: ""
+  readonly property bool bandBusy: pendingBand !== ""
+  readonly property string bandEffective: pendingBand !== "" ? pendingBand : bandSelected
+  readonly property bool bandPinned: bandEffective !== "auto"
+  readonly property bool canSelectBand: (networkKind === "wifi" || bandBusy || switchingNetwork)
+    && (bandAvailable.length > 1 || bandPinned)
+  readonly property bool bandPillsVisible: canSelectBand && bandPinned
+  readonly property string bandSectionTitle: NetworkModel.bandSectionTitle(
+    bandEffective,
+    bandCurrent,
+    translateBandKey,
+    Commons.I18n.formatNumber
+  )
+
+  // DNS provider selection (`omarchy-dns` + `omarchy-region`).
+  property string dnsProvider: "DHCP"
+  property string pendingDnsProvider: ""
+  property string networkRegion: "global"
+  readonly property var dnsProviders: ControlCenterModel.dnsProvidersForRegion(networkRegion)
+  readonly property string dnsEffective: pendingDnsProvider !== "" ? pendingDnsProvider : dnsProvider
+  readonly property bool netConfigBusy: netConfigActionProc.running
+
+  // Share Wi-Fi QR & Speed Test overlay actions.
+  property bool switchingNetwork: false
+  readonly property bool canShareWifi: networkKind === "wifi"
+    && ControlCenterModel.canShareWifiNetwork(connectedWifiNetwork, [WifiSecurityType.Wpa2Eap, WifiSecurityType.WpaEap])
+  readonly property bool canRunSpeedTest: !!networkInfo.iface || networkKind !== "disconnected"
+
+  // Brief click-to-copy confirmation state ("ip" | "gateway" | "").
+  property string copiedField: ""
 
   readonly property bool wifiAvailable: networkManagerAvailable && wifiDevice !== null
   readonly property bool wifiEnabled: wifiAvailable && !!Networking.wifiEnabled
@@ -129,6 +189,192 @@ Panel {
   }, connectivityChecksEnabled, limitedSettled)
   readonly property bool hasCaptivePortal: connectivity === "portal"
   readonly property bool networkLimited: connectivity === "limited"
+  readonly property bool networkRestricted: hasCaptivePortal || networkLimited
+
+  readonly property bool needsActiveApSignal: networkKind === "wifi"
+    && !(connectedWifiNetwork && connectedWifiNetwork.signalStrength > 0)
+  onNetworkKindChanged: {
+    if (networkKind !== "wifi") activeApSignal = -1
+    Qt.callLater(checkConnectivity)
+  }
+
+  function checkConnectivity() {
+    if (connectivityChecksEnabled && networkKind !== "disconnected") Networking.checkConnectivity()
+  }
+
+  Timer {
+    id: connectivityPoll
+    interval: 10000
+    repeat: true
+    running: root.networkRestricted && root.connectivityChecksEnabled
+    onTriggered: root.checkConnectivity()
+  }
+
+  function translateBandKey(key, fallback) {
+    if (key === "network.bandAuto") return tr("cc.wifi.bandAuto", fallback)
+    if (key === "network.wifiBand") return tr("cc.wifi.band", fallback)
+    if (key === "network.wifiBandCurrent") return tr("cc.wifi.bandCurrent", fallback)
+    if (key === "network.bandAutoTooltip") return tr("cc.wifi.bandAutoTooltip", fallback)
+    if (key === "network.stayOnBand") return tr("cc.wifi.stayOnBand", fallback)
+    return fallback
+  }
+
+  function bandLabel(band) {
+    return NetworkModel.bandLabel(band, translateBandKey, Commons.I18n.formatNumber)
+  }
+
+  function bandTooltip(band) {
+    return NetworkModel.bandTooltip(band, translateBandKey, Commons.I18n.formatNumber)
+  }
+
+  function formatRate(bytesPerSec) {
+    return NetworkModel.formatRate(bytesPerSec, Commons.I18n.formatNumber)
+  }
+
+  function formatBytes(bytes) {
+    return NetworkModel.formatBytes(bytes, Commons.I18n.formatNumber)
+  }
+
+  function formatPingLatency(ms) {
+    return NetworkModel.formatPingLatency(ms, hasInternetPing, function(key, fallback) {
+      if (key === "network.timeout") return tr("cc.wifi.timeout", fallback)
+      return fallback
+    }, Commons.I18n.formatNumber)
+  }
+
+  function formatPacketLoss(percent) {
+    return NetworkModel.formatPacketLoss(percent, hasInternetPing, Commons.I18n.formatNumber)
+  }
+
+  function resetNetworkTelemetry() {
+    prevRxBytes = 0
+    prevTxBytes = 0
+    prevSampleTime = 0
+    prevIface = ""
+    downloadRate = 0
+    uploadRate = 0
+    pingIface = ""
+    routerPingSamples = []
+    internetPingSamples = []
+    routerPingLatency = -1
+    internetPingLatency = -1
+    internetPingPacketLoss = 0
+    copiedField = ""
+  }
+
+  function updateNetworkDetails(raw) {
+    var next = NetworkModel.parseKeyValue(raw)
+    if (bandBusy && !next.iface) return
+    networkInfo = next
+
+    var tState = NetworkModel.throughputState({
+      prevIface: prevIface,
+      prevRxBytes: prevRxBytes,
+      prevTxBytes: prevTxBytes,
+      prevSampleTime: prevSampleTime,
+      downloadRate: downloadRate,
+      uploadRate: uploadRate
+    }, next, Date.now() / 1000)
+    prevIface = tState.prevIface
+    prevRxBytes = tState.prevRxBytes
+    prevTxBytes = tState.prevTxBytes
+    prevSampleTime = tState.prevSampleTime
+    downloadRate = tState.downloadRate
+    uploadRate = tState.uploadRate
+
+    var pState = NetworkModel.pingLatencyState({
+      pingIface: pingIface,
+      routerPingSamples: routerPingSamples,
+      internetPingSamples: internetPingSamples
+    }, next, pingHistoryWindow, pingAverageWindow)
+    pingIface = pState.pingIface
+    routerPingSamples = pState.routerPingSamples
+    internetPingSamples = pState.internetPingSamples
+    routerPingLatency = pState.routerPingLatency
+    internetPingLatency = pState.internetPingLatency
+    internetPingPacketLoss = pState.internetPingPacketLoss
+  }
+
+  function updateBandStatus(raw) {
+    var status = NetworkModel.parseBandStatus(raw)
+    if ((bandBusy || switchingNetwork) && status.available.length === 0) return
+    bandCurrent = status.band
+    bandSelected = status.selected
+    bandAvailable = status.available
+  }
+
+  function updateDnsStatus(raw) {
+    var parsed = ControlCenterModel.parseDnsRegionOutput(raw)
+    dnsProvider = parsed.dnsProvider
+    networkRegion = parsed.region
+  }
+
+  function refreshNetworkMeta() {
+    if (!netStatusProc.running) netStatusProc.running = true
+    if (!dnsProc.running) dnsProc.running = true
+    if (!bandProc.running) bandProc.running = true
+  }
+
+  function setBand(band) {
+    if (!band || netConfigActionProc.running) return
+    pendingBand = band
+    netConfigActionProc.command = ["omarchy-network-wifi", "band", String(band)]
+    netConfigActionProc.running = true
+  }
+
+  function toggleBandAuto() {
+    if (bandPinned) setBand("auto")
+    else if (bandCurrent !== "") setBand(bandCurrent)
+    else if (bandAvailable.length > 0) setBand(bandAvailable[0])
+  }
+
+  function setDns(provider) {
+    if (!provider || netConfigActionProc.running) return
+    if (provider === "Custom") {
+      Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", "omarchy-dns Custom"])
+      close()
+      return
+    }
+    pendingDnsProvider = provider
+    netConfigActionProc.command = ["omarchy-dns", String(provider)]
+    netConfigActionProc.running = true
+  }
+
+  function summonWifiQr() {
+    if (!canShareWifi) return
+    var iface = networkInfo.type === "wifi" && networkInfo.iface
+      ? networkInfo.iface
+      : (wifiDevice && wifiDevice.name ? wifiDevice.name : "")
+    var ssid = connectedSsid || (networkInfo.type === "wifi" ? (networkInfo.ssid || "") : "")
+    var payload = ControlCenterModel.wifiQrSummonPayload("wifi", iface, ssid)
+    close()
+    Quickshell.execDetached(["omarchy-shell", "shell", "summon", "omarchy.wifiqr", JSON.stringify(payload)])
+  }
+
+  function summonSpeedTest() {
+    if (!canRunSpeedTest) return
+    var payload = ControlCenterModel.speedTestSummonPayload(
+      networkKind,
+      connectedSsid || networkInfo.ssid || "",
+      tr("cc.ethernet", "Ethernet")
+    )
+    close()
+    Quickshell.execDetached(["omarchy-shell", "shell", "summon", "omarchy.speedtest", JSON.stringify(payload)])
+  }
+
+  function copyNetworkValue(field, value) {
+    if (!value) return
+    Quickshell.execDetached(ControlCenterModel.copyClipboardArgs(value))
+    copiedField = field
+    copiedClearTimer.restart()
+  }
+
+  Timer {
+    id: copiedClearTimer
+    interval: 1500
+    repeat: false
+    onTriggered: root.copiedField = ""
+  }
 
   readonly property string wifiSubtitle: ControlCenterModel.wifiSubtitle(
     networkKind,
@@ -316,9 +562,11 @@ Panel {
     wifiActionFailDelay.stop()
     wifiActionSsid = ""
     wifiActionKind = ""
+    switchingNetwork = false
     wifiFailureSsid = ""
     wifiFailureKind = ""
     wifiFailureReason = ""
+    if (opened && activeView === "wifi") refreshNetworkMeta()
   }
 
   function settleWifiAction() {
@@ -357,6 +605,7 @@ Panel {
     wifiFailureReason = translateWifiFailure(reason, needsCreds)
     wifiActionSsid = ""
     wifiActionKind = ""
+    switchingNetwork = false
     if (wasConnect && NetworkModel.shouldRepromptPassphrase(reason, needsCreds, connectionFailReasons))
       openPasswordPrompt(ssid)
     if (opened && activeView === "wifi") refreshWifiList()
@@ -373,6 +622,7 @@ Panel {
     if (wifiBusy || wifiActionProc.running || !ssid) return
     wifiActionKind = kind
     wifiActionSsid = ssid
+    switchingNetwork = kind === "connect" && networkKind !== "disconnected"
     wifiFailureSsid = ""
     wifiFailureKind = ""
     wifiFailureReason = ""
@@ -501,8 +751,75 @@ Panel {
     command: ["omarchy-network-status", "--verbose"]
     stdout: StdioCollector {
       waitForEnd: true
-      onStreamFinished: root.networkInfo = NetworkModel.parseKeyValue(text)
+      onStreamFinished: root.updateNetworkDetails(text)
     }
+  }
+
+  Process {
+    id: dnsProc
+    command: ["bash", "-c", "omarchy-dns; omarchy-region"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.updateDnsStatus(text)
+    }
+  }
+
+  Process {
+    id: bandProc
+    command: ["omarchy-network-band"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.updateBandStatus(text)
+    }
+  }
+
+  Process {
+    id: netConfigActionProc
+    onExited: function(exitCode) {
+      if (root.pendingDnsProvider !== "") {
+        if (exitCode === 0) root.dnsProvider = root.pendingDnsProvider
+        root.pendingDnsProvider = ""
+      }
+      if (root.pendingBand !== "") {
+        if (exitCode === 0) root.bandSelected = root.pendingBand
+        root.pendingBand = ""
+        if (root.opened && root.activeView === "wifi") root.refreshNetworkMeta()
+      }
+    }
+  }
+
+  Process {
+    id: activeApSignalProc
+    command: ["nmcli", "-t", "-f", "IN-USE,SIGNAL", "device", "wifi", "list", "ifname", root.wifiDevice ? root.wifiDevice.name : "", "--rescan", "no"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.activeApSignal = NetworkModel.parseActiveApSignal(text)
+    }
+  }
+
+  Timer {
+    id: activeApSignalPoll
+    interval: 5000
+    repeat: true
+    triggeredOnStart: true
+    running: root.needsActiveApSignal && root.wifiDevice !== null
+    onTriggered: if (!activeApSignalProc.running) activeApSignalProc.running = true
+  }
+
+  Timer {
+    id: netDetailsPoll
+    interval: 1500
+    repeat: true
+    running: root.opened && root.activeView === "wifi"
+    onTriggered: if (!netStatusProc.running) netStatusProc.running = true
+  }
+
+  Timer {
+    id: netBandPoll
+    interval: 4000
+    repeat: true
+    running: root.opened && root.activeView === "wifi"
+    onTriggered: if (!bandProc.running) bandProc.running = true
   }
 
   // =========================================================================
@@ -985,6 +1302,7 @@ Panel {
       refreshDisplayAudioModels()
     } else {
       cancelPasswordPrompt()
+      resetNetworkTelemetry()
       if (!panel.visible) releaseWifiScanner()
       audioModelRefreshTimer.stop()
       displayAudioSinks = []
@@ -1073,7 +1391,7 @@ Panel {
     bar: root.bar
     open: root.opened
     focusTarget: panel.loadedContent
-    contentWidth: panel.fittedContentWidth(Style.space(316))
+    contentWidth: panel.fittedContentWidth(Style.space(root.activeView === "wifi" ? 392 : 316))
     contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
 
     onVisibleChanged: {
