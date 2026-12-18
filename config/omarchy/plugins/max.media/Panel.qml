@@ -29,6 +29,7 @@ Panel {
   property bool previewShuffle: true
   property int previewLoop: 1 // 0 = None, 1 = Playlist, 2 = Track
   property bool previewMultiPlayer: false
+  property string previewSource: "spotify"
 
   property string localPreferredKey: ""
   property real wheelAccumulator: 0
@@ -56,33 +57,21 @@ Panel {
 
   readonly property var rawMprisPlayers: Mpris.players ? Mpris.players.values : []
 
-  readonly property var fallbackSourcePlayers: {
-    var list = []
-    for (var i = 0; i < rawMprisPlayers.length; i++) {
-      var p = rawMprisPlayers[i]
-      if (MediaModel.hasTrackMetadata(p)) list.push(p)
-    }
-    return list
-  }
-
   readonly property var sourcePlayers: {
-    if (mediaService && mediaService.sourcePlayers) return mediaService.sourcePlayers
-    return fallbackSourcePlayers
+    var list = mediaService && mediaService.sourcePlayers ? mediaService.sourcePlayers : rawMprisPlayers
+    return MediaModel.filterDisplayPlayers(list)
   }
 
-  readonly property var activePlayer: {
-    if (mediaService && mediaService.activePlayer) return mediaService.activePlayer
-    if (localPreferredKey !== "") {
-      for (var i = 0; i < fallbackSourcePlayers.length; i++) {
-        if (MediaModel.playerKey(fallbackSourcePlayers[i]) === localPreferredKey)
-          return fallbackSourcePlayers[i]
-      }
-    }
-    for (var j = 0; j < fallbackSourcePlayers.length; j++) {
-      if (fallbackSourcePlayers[j].isPlaying) return fallbackSourcePlayers[j]
-    }
-    return fallbackSourcePlayers.length > 0 ? fallbackSourcePlayers[0] : null
-  }
+  readonly property string preferredKey: mediaService
+    ? String(mediaService.preferredPlayerKey || "")
+    : localPreferredKey
+
+  readonly property var activePlayer: MediaModel.resolveActivePlayer(
+    sourcePlayers,
+    preferredKey,
+    mediaService ? mediaService.activePlayer : null,
+    keyForPlayer
+  )
 
   readonly property bool hasMedia: previewMode
     || (activePlayer !== null && MediaModel.hasTrackMetadata(activePlayer))
@@ -215,14 +204,48 @@ Panel {
     currentPosition = isFinite(pos) && pos >= 0 ? pos : 0
   }
 
-  function togglePlayPause() {
+  function resolveIconName(iconName) {
+    var value = String(iconName || "").trim()
+    if (!value) return ""
+    if (value.charAt(0) === "/") return Util.fileUrl(value)
+    var library = root.bar && root.bar.shell ? root.bar.shell.appLibrary : null
+    var indexed = library && library.iconIndex && Object.prototype.hasOwnProperty.call(library.iconIndex, value)
+      ? library.iconIndex[value] : ""
+    if (indexed && library.userIconsPath && indexed.indexOf(library.userIconsPath) === 0)
+      return library.iconSource(value)
+    var themed = Quickshell.iconPath(value, true)
+    if (themed) return themed
+    return indexed ? library.iconSource(value) : ""
+  }
+
+  readonly property url sourceIconUrl: {
+    var appsRevision = DesktopEntries && DesktopEntries.applications ? DesktopEntries.applications.values.length : 0
+    var target = previewMode
+      ? { desktopEntry: previewSource, identity: previewSource, dbusName: "" }
+      : activePlayer
+    if (!target) return ""
+    var candidates = MediaModel.playerIconCandidates(target)
+    for (var i = 0; i < candidates.length; i++) {
+      var cand = candidates[i]
+      var entry = DesktopEntries.byId(cand) || DesktopEntries.heuristicLookup(cand)
+      if (entry && entry.icon) {
+        var resolved = resolveIconName(entry.icon)
+        if (resolved) return resolved
+      }
+      var direct = resolveIconName(cand)
+      if (direct) return direct
+    }
+    return ""
+  }
+
+  function togglePlayPause(showFeedback) {
     if (previewMode) {
       previewPlaying = !previewPlaying
       return
     }
     if (!activePlayer) return
     if (mediaService && typeof mediaService.runAction === "function") {
-      mediaService.runAction("playPause", false, keyForPlayer(activePlayer))
+      mediaService.runAction("playPause", !!showFeedback, keyForPlayer(activePlayer))
     } else if (activePlayer.isPlaying && activePlayer.canPause) {
       activePlayer.pause()
     } else if (!activePlayer.isPlaying && activePlayer.canPlay) {
@@ -232,19 +255,19 @@ Panel {
     }
   }
 
-  function nextTrack() {
+  function nextTrack(showFeedback) {
     if (previewMode || !activePlayer) return
     if (mediaService && typeof mediaService.runAction === "function") {
-      mediaService.runAction("next", false, keyForPlayer(activePlayer))
+      mediaService.runAction("next", !!showFeedback, keyForPlayer(activePlayer))
     } else if (activePlayer.canGoNext) {
       activePlayer.next()
     }
   }
 
-  function previousTrack() {
+  function previousTrack(showFeedback) {
     if (previewMode || !activePlayer) return
     if (mediaService && typeof mediaService.runAction === "function") {
-      mediaService.runAction("previous", false, keyForPlayer(activePlayer))
+      mediaService.runAction("previous", !!showFeedback, keyForPlayer(activePlayer))
     } else if (activePlayer.canGoPrevious) {
       activePlayer.previous()
     }
@@ -294,17 +317,22 @@ Panel {
     syncPosition()
   }
 
-  function cyclePlayer(delta) {
-    if (displayPlayers.length < 2) return
-    var currentIdx = 0
-    for (var i = 0; i < displayPlayers.length; i++) {
-      if (displayPlayers[i].active) {
-        currentIdx = i
-        break
-      }
+  function playerByKey(key) {
+    if (!key) return null
+    for (var i = 0; i < sourcePlayers.length; i++) {
+      if (keyForPlayer(sourcePlayers[i]) === key) return sourcePlayers[i]
     }
-    var nextIdx = (currentIdx + delta + displayPlayers.length) % displayPlayers.length
-    selectPlayerByKey(displayPlayers[nextIdx].key)
+    return null
+  }
+
+  function cyclePlayer(delta, showFeedback) {
+    var nextKey = MediaModel.nextPlayerKey(sourcePlayers, keyForPlayer(activePlayer), delta, keyForPlayer)
+    if (!nextKey) return
+    selectPlayerByKey(nextKey)
+    if (showFeedback && mediaService && typeof mediaService.showOsd === "function") {
+      var target = playerByKey(nextKey)
+      if (target) mediaService.showOsd(labelForPlayer(target), "media-source", target)
+    }
   }
 
   onActivePlayerChanged: syncPosition()
@@ -340,9 +368,11 @@ Panel {
     function show(): void { root.open() }
     function hide(): void { root.close() }
     function toggle(): void { root.toggle() }
-    function playPause(): void { root.togglePlayPause() }
-    function next(): void { root.nextTrack() }
-    function previous(): void { root.previousTrack() }
+    function playPause(): void { root.togglePlayPause(true) }
+    function next(): void { root.nextTrack(true) }
+    function previous(): void { root.previousTrack(true) }
+    function nextSource(): void { root.cyclePlayer(1, true) }
+    function previousSource(): void { root.cyclePlayer(-1, true) }
   }
 
   // =========================================================================
@@ -382,32 +412,38 @@ Panel {
       anchors.centerIn: parent
       spacing: Style.space(6)
 
-      // Rounded album-art thumbnail (concentric continuous squircle)
-      SquircleRect {
+      // Focused source app icon (falls back to music note glyph when unavailable)
+      Item {
         id: thumbBox
         width: Style.space(18)
         height: Style.space(18)
-        radius: SquircleMath.concentricRadius(pillSurface.radius, Style.space(3), Style.space(4))
         anchors.verticalCenter: parent.verticalCenter
-        maskContent: true
-        color: Util.alpha(root.bar ? root.bar.barForeground : Commons.Color.popups.text, 0.12)
 
-        SizedImage {
-          id: barThumb
+        Image {
+          id: sourceIconImage
           anchors.fill: parent
-          crop: true
-          cache: false
-          url: root.visible && root.artUrl !== "" ? root.artUrl : ""
-          visible: String(url) !== "" && status === Image.Ready
+          source: root.visible ? root.sourceIconUrl : ""
+          fillMode: Image.PreserveAspectFit
+          sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
+          asynchronous: true
+          smooth: true
+          mipmap: true
+          visible: String(source) !== "" && status === Image.Ready
         }
 
-        PlainText {
-          anchors.centerIn: parent
-          visible: !barThumb.visible
-          text: "\u{F075A}"
-          color: root.bar ? root.bar.barForeground : Commons.Color.popups.text
-          font.family: root.bar ? root.bar.fontFamily : Style.font.family
-          font.pixelSize: Style.font.caption
+        SquircleRect {
+          anchors.fill: parent
+          visible: !sourceIconImage.visible
+          radius: SquircleMath.concentricRadius(pillSurface.radius, Style.space(3), Style.space(4))
+          color: Util.alpha(root.bar ? root.bar.barForeground : Commons.Color.popups.text, 0.12)
+
+          PlainText {
+            anchors.centerIn: parent
+            text: "\u{F075A}"
+            color: root.bar ? root.bar.barForeground : Commons.Color.popups.text
+            font.family: root.bar ? root.bar.fontFamily : Style.font.family
+            font.pixelSize: Style.font.caption
+          }
         }
       }
 

@@ -96,6 +96,12 @@ end
 -- Toggle Focus Mode (Do Not Disturb + Stay Awake).
 o.bind("SUPER + D", "Focus mode", os.getenv("HOME") .. "/.local/bin/omarchy-focus-mode")
 
+-- Global media controls routed through max.media's focused source.
+o.bind("SUPER + P", "Media play/pause", "omarchy-shell -q max.media playPause", { locked = true })
+o.bind("SUPER + BRACKETLEFT", "Previous track", "omarchy-shell -q max.media previous", { locked = true })
+o.bind("SUPER + BRACKETRIGHT", "Next track", "omarchy-shell -q max.media next", { locked = true })
+o.bind("SUPER + BACKSLASH", "Switch media source", "omarchy-shell -q max.media nextSource", { locked = true })
+
 -- >>> spotlight setup tour (managed; rerun via "Run Setup Tour") >>>
 o.bind("ALT + SPACE", "Spotlight", "omarchy-shell shell toggle io.github.maajix.spotlight '{}'")
 -- <<< spotlight setup tour <<<
