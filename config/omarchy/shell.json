@@ -3,7 +3,11 @@
     "background": "none",
     "id": "omarchy.bar",
     "layout": {
-      "center": [],
+      "center": [
+        {
+          "id": "max.media"
+        }
+      ],
       "centerBegin": [],
       "centerEnd": [
         {

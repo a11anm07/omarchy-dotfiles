@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "max.media",
+  "name": "Media",
+  "version": "1.0.0",
+  "author": "max",
+  "description": "Compact center bar media pill and keyboard-driven playback control panel",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Media",
+    "description": "Compact center bar media pill and keyboard-driven playback control panel",
+    "category": "Media",
+    "allowMultiple": false,
+    "defaultSection": "center"
+  }
+}

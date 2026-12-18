@@ -1,0 +1,17 @@
+{
+  "media.title": "Media",
+  "media.nothingPlaying": "Nothing playing",
+  "media.unknownArtist": "Unknown artist",
+  "media.play": "Play",
+  "media.pause": "Pause",
+  "media.previous": "Previous track",
+  "media.next": "Next track",
+  "media.shuffleOn": "Shuffle on",
+  "media.shuffleOff": "Shuffle off",
+  "media.repeatOff": "Repeat off",
+  "media.repeatPlaylist": "Repeat playlist",
+  "media.repeatTrack": "Repeat track",
+  "media.players": "Players",
+  "media.playing": "Playing",
+  "media.paused": "Paused"
+}
