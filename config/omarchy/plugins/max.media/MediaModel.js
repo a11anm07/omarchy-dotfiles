@@ -168,3 +168,35 @@ function playerIconCandidates(player) {
   }
   return out
 }
+
+var sharedPreferredKey = ""
+
+function getPreferredKey() {
+  return sharedPreferredKey
+}
+
+function setPreferredKey(key) {
+  sharedPreferredKey = key ? String(key) : ""
+}
+
+function prunePreferredKey(rawPlayers, keyFn) {
+  if (!sharedPreferredKey) return false
+  var list = rawPlayers && rawPlayers.length ? rawPlayers : []
+  var keyOf = typeof keyFn === "function" ? keyFn : playerKey
+  for (var i = 0; i < list.length; i++) {
+    if (keyOf(list[i]) === sharedPreferredKey) return false
+  }
+  sharedPreferredKey = ""
+  return true
+}
+
+function osdMessage(player, fallback) {
+  if (!player) return fallback ? String(fallback) : ""
+  var title = player.trackTitle ? String(player.trackTitle).trim() : ""
+  var artist = player.trackArtist ? String(player.trackArtist).trim() : ""
+  if (title && artist) return title + " - " + artist
+  if (title) return title
+  if (artist) return artist
+  var label = playerLabel(player)
+  return label || (fallback ? String(fallback) : "")
+}

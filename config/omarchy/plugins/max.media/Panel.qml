@@ -31,7 +31,8 @@ Panel {
   property bool previewMultiPlayer: false
   property string previewSource: "spotify"
 
-  property string localPreferredKey: ""
+  property string preferredKey: MediaModel.getPreferredKey()
+  property var pendingSkipOsd: null
   property real wheelAccumulator: 0
   property real currentPosition: 0
   property bool seeking: false
@@ -48,28 +49,17 @@ Panel {
   }
 
   // =========================================================================
-  // MPRIS STATE (delegates to omarchy.media service when present, with direct
-  // Quickshell.Services.Mpris fallback so standalone preview & IPC always work)
+  // MPRIS STATE (direct Quickshell.Services.Mpris with shared focus state in
+  // MediaModel.js synced across all monitor bar instances via broadcast)
   // =========================================================================
-  readonly property var mediaService: bar && bar.shell && typeof bar.shell.firstPartyServiceFor === "function"
-    ? bar.shell.firstPartyServiceFor("omarchy.media")
-    : null
-
   readonly property var rawMprisPlayers: Mpris.players ? Mpris.players.values : []
 
-  readonly property var sourcePlayers: {
-    var list = mediaService && mediaService.sourcePlayers ? mediaService.sourcePlayers : rawMprisPlayers
-    return MediaModel.filterDisplayPlayers(list)
-  }
-
-  readonly property string preferredKey: mediaService
-    ? String(mediaService.preferredPlayerKey || "")
-    : localPreferredKey
+  readonly property var sourcePlayers: MediaModel.filterDisplayPlayers(rawMprisPlayers)
 
   readonly property var activePlayer: MediaModel.resolveActivePlayer(
     sourcePlayers,
     preferredKey,
-    mediaService ? mediaService.activePlayer : null,
+    null,
     keyForPlayer
   )
 
@@ -178,17 +168,50 @@ Panel {
   }
 
   function keyForPlayer(player) {
-    if (!player) return ""
-    if (mediaService && typeof mediaService.playerKey === "function")
-      return mediaService.playerKey(player)
     return MediaModel.playerKey(player)
   }
 
   function labelForPlayer(player) {
-    if (!player) return ""
-    if (mediaService && typeof mediaService.labelFor === "function")
-      return mediaService.labelFor(player)
     return MediaModel.playerLabel(player)
+  }
+
+  function syncPreferredKey() {
+    preferredKey = MediaModel.getPreferredKey()
+    syncPosition()
+  }
+
+  function broadcastSyncPreferredKey() {
+    var items = root.bar && typeof root.bar.moduleWidgets === "function"
+      ? root.bar.moduleWidgets(root.moduleName) : []
+    if (!items || items.length === 0) {
+      syncPreferredKey()
+      return
+    }
+    for (var i = 0; i < items.length; i++) {
+      if (items[i] && typeof items[i].syncPreferredKey === "function")
+        items[i].syncPreferredKey()
+    }
+  }
+
+  function showMediaOsd(iconName, fallbackLabel, player) {
+    if (previewMode) return
+    var msg = MediaModel.osdMessage(player || activePlayer, fallbackLabel)
+    if (!msg) return
+    Commons.IpcRegistry.call("osd", "show", [JSON.stringify({
+      icon: iconName || "media",
+      message: msg
+    })])
+  }
+
+  function flushPendingSkipOsd(force) {
+    var pending = pendingSkipOsd
+    if (!pending) return
+    var currentMsg = MediaModel.osdMessage(pending.player, "")
+    if (force || (currentMsg !== "" && currentMsg !== pending.before)) {
+      pendingSkipOsd = null
+      skipOsdTimer.stop()
+      showMediaOsd(pending.icon, pending.fallback, pending.player)
+    }
   }
 
   function syncPosition() {
@@ -208,14 +231,8 @@ Panel {
     var value = String(iconName || "").trim()
     if (!value) return ""
     if (value.charAt(0) === "/") return Util.fileUrl(value)
-    var library = root.bar && root.bar.shell ? root.bar.shell.appLibrary : null
-    var indexed = library && library.iconIndex && Object.prototype.hasOwnProperty.call(library.iconIndex, value)
-      ? library.iconIndex[value] : ""
-    if (indexed && library.userIconsPath && indexed.indexOf(library.userIconsPath) === 0)
-      return library.iconSource(value)
     var themed = Quickshell.iconPath(value, true)
-    if (themed) return themed
-    return indexed ? library.iconSource(value) : ""
+    return themed ? themed : ""
   }
 
   readonly property url sourceIconUrl: {
@@ -243,33 +260,48 @@ Panel {
       previewPlaying = !previewPlaying
       return
     }
-    if (!activePlayer) return
-    if (mediaService && typeof mediaService.runAction === "function") {
-      mediaService.runAction("playPause", !!showFeedback, keyForPlayer(activePlayer))
-    } else if (activePlayer.isPlaying && activePlayer.canPause) {
-      activePlayer.pause()
-    } else if (!activePlayer.isPlaying && activePlayer.canPlay) {
-      activePlayer.play()
-    } else if (activePlayer.canTogglePlaying) {
-      activePlayer.togglePlaying()
+    var target = activePlayer
+    if (!target) return
+    pendingSkipOsd = null
+    skipOsdTimer.stop()
+    var wasPlaying = !!target.isPlaying
+    var handled = false
+    if (wasPlaying && target.canPause) {
+      target.pause()
+      handled = true
+    } else if (!wasPlaying && target.canPlay) {
+      target.play()
+      handled = true
+    } else if (target.canTogglePlaying) {
+      target.togglePlaying()
+      handled = true
+    }
+    if (showFeedback && handled) {
+      showMediaOsd(wasPlaying ? "media-pause" : "media-play", wasPlaying ? "Pause" : "Play", target)
     }
   }
 
   function nextTrack(showFeedback) {
-    if (previewMode || !activePlayer) return
-    if (mediaService && typeof mediaService.runAction === "function") {
-      mediaService.runAction("next", !!showFeedback, keyForPlayer(activePlayer))
-    } else if (activePlayer.canGoNext) {
-      activePlayer.next()
+    if (previewMode) return
+    var target = activePlayer
+    if (!target || !target.canGoNext) return
+    var before = MediaModel.osdMessage(target, "")
+    target.next()
+    if (showFeedback) {
+      pendingSkipOsd = { player: target, icon: "media-next", fallback: "Next", before: before }
+      skipOsdTimer.restart()
     }
   }
 
   function previousTrack(showFeedback) {
-    if (previewMode || !activePlayer) return
-    if (mediaService && typeof mediaService.runAction === "function") {
-      mediaService.runAction("previous", !!showFeedback, keyForPlayer(activePlayer))
-    } else if (activePlayer.canGoPrevious) {
-      activePlayer.previous()
+    if (previewMode) return
+    var target = activePlayer
+    if (!target || !target.canGoPrevious) return
+    var before = MediaModel.osdMessage(target, "")
+    target.previous()
+    if (showFeedback) {
+      pendingSkipOsd = { player: target, icon: "media-previous", fallback: "Previous", before: before }
+      skipOsdTimer.restart()
     }
   }
 
@@ -311,10 +343,8 @@ Panel {
   function selectPlayerByKey(key) {
     if (!key) return
     if (previewMode) return
-    localPreferredKey = key
-    if (mediaService && typeof mediaService.selectPlayer === "function")
-      mediaService.selectPlayer(key)
-    syncPosition()
+    MediaModel.setPreferredKey(key)
+    broadcastSyncPreferredKey()
   }
 
   function playerByKey(key) {
@@ -328,13 +358,20 @@ Panel {
   function cyclePlayer(delta, showFeedback) {
     var nextKey = MediaModel.nextPlayerKey(sourcePlayers, keyForPlayer(activePlayer), delta, keyForPlayer)
     if (!nextKey) return
+    pendingSkipOsd = null
+    skipOsdTimer.stop()
     selectPlayerByKey(nextKey)
-    if (showFeedback && mediaService && typeof mediaService.showOsd === "function") {
+    if (showFeedback) {
       var target = playerByKey(nextKey)
-      if (target) mediaService.showOsd(labelForPlayer(target), "media-source", target)
+      if (target) showMediaOsd("media-source", labelForPlayer(target), target)
     }
   }
 
+  Component.onCompleted: syncPreferredKey()
+  onRawMprisPlayersChanged: {
+    if (!previewMode && MediaModel.prunePreferredKey(rawMprisPlayers, keyForPlayer))
+      broadcastSyncPreferredKey()
+  }
   onActivePlayerChanged: syncPosition()
   onOpenedChanged: if (opened) syncPosition()
 
@@ -346,10 +383,18 @@ Panel {
     }
     function onTrackTitleChanged() {
       root.syncPosition()
+      root.flushPendingSkipOsd(false)
     }
     function onIsPlayingChanged() {
       root.syncPosition()
     }
+  }
+
+  Timer {
+    id: skipOsdTimer
+    interval: 350
+    repeat: false
+    onTriggered: root.flushPendingSkipOsd(true)
   }
 
   // Only tick while the popup is actually open and playing; zero CPU when idle or closed.
