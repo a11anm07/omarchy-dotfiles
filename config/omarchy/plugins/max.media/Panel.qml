@@ -8,7 +8,7 @@ import qs.Commons as Commons
 import "MediaModel.js" as MediaModel
 import "SquircleMath.js" as SquircleMath
 
-// Compact center-bar media pill and clean Omarchy-themed KeyboardPanel
+// Compact center-bar media pill and curtain-sliding Omarchy-themed panel
 // matching max.control-center's surface, spacing, and live theme tokens.
 Panel {
   id: root
@@ -475,9 +475,9 @@ Panel {
   }
 
   // =========================================================================
-  // KEYBOARD PANEL
+  // SLIDING MEDIA PANEL
   // =========================================================================
-  KeyboardPanel {
+  SlidePanel {
     id: panel
     anchorItem: pillSurface
     owner: root
