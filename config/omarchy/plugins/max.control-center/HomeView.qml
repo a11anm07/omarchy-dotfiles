@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "SquircleMath.js" as SquircleMath
 
 // Compact macOS-style Control Center home screen:
 // Connectivity card (Wi-Fi + Bluetooth circle toggles & drill-down rows)
@@ -20,19 +21,20 @@ Column {
   readonly property color dividerColor: Util.alpha(fg, 0.09)
   readonly property color circleOffFill: Util.alpha(fg, 0.13)
   readonly property color onAccentFg: "#FFFFFF"
-  readonly property real cardRadius: Math.max(Style.cornerRadius, Style.space(10))
+  readonly property real cardRadius: SquircleMath.concentricRadius(Style.cornerRadius, Style.spacing.popupPadding, Style.space(16))
+  readonly property real tileRadius: SquircleMath.concentricRadius(cardRadius, Style.space(6), Style.space(6))
   readonly property string chevronGlyph: Commons.I18n.rightToLeft ? "\u2039" : "\u203A"
 
   spacing: Style.space(8)
 
   // Connectivity card (Wi-Fi + Bluetooth)
-  Rectangle {
+  SquircleRect {
     width: parent.width
     implicitHeight: connCol.implicitHeight + Style.space(12)
     radius: root.cardRadius
     color: root.cardFill
-    border.width: 1
-    border.color: root.cardBorder
+    borderWidth: 1
+    borderColor: root.cardBorder
 
     Column {
       id: connCol
@@ -43,11 +45,11 @@ Column {
       spacing: Style.space(4)
 
       // Wi-Fi row
-      Rectangle {
+      SquircleRect {
         id: wifiTile
         width: parent.width
         height: Style.space(46)
-        radius: Math.max(Style.space(6), root.cardRadius - Style.space(4))
+        radius: root.tileRadius
         color: wifiRowMouse.containsMouse ? Util.alpha(root.fg, 0.07) : "transparent"
 
         Behavior on color { ColorAnimation { duration: Style.duration(110) } }
@@ -140,11 +142,11 @@ Column {
       }
 
       // Bluetooth row
-      Rectangle {
+      SquircleRect {
         id: btTile
         width: parent.width
         height: Style.space(46)
-        radius: Math.max(Style.space(6), root.cardRadius - Style.space(4))
+        radius: root.tileRadius
         color: btRowMouse.containsMouse ? Util.alpha(root.fg, 0.07) : "transparent"
 
         Behavior on color { ColorAnimation { duration: Style.duration(110) } }
@@ -227,13 +229,13 @@ Column {
   }
 
   // Sound card
-  Rectangle {
+  SquircleRect {
     width: parent.width
     implicitHeight: soundCol.implicitHeight + Style.space(18)
     radius: root.cardRadius
     color: root.cardFill
-    border.width: 1
-    border.color: root.cardBorder
+    borderWidth: 1
+    borderColor: root.cardBorder
 
     Column {
       id: soundCol
@@ -258,11 +260,11 @@ Column {
 
         Item { Layout.fillWidth: true }
 
-        Rectangle {
+        SquircleRect {
           Layout.maximumWidth: soundCol.width * 0.65
           implicitWidth: outputRow.implicitWidth + Style.space(10)
           implicitHeight: Style.space(22)
-          radius: Style.space(6)
+          radius: SquircleMath.concentricRadius(root.cardRadius, Style.space(9), Style.space(6))
           color: audioHeaderMouse.containsMouse ? Util.alpha(root.fg, 0.08) : "transparent"
 
           Behavior on color { ColorAnimation { duration: Style.duration(110) } }

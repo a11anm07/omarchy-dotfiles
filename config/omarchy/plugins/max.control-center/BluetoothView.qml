@@ -4,6 +4,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "BluetoothModel.js" as BluetoothModel
+import "SquircleMath.js" as SquircleMath
 
 // Bluetooth drill-down sub-view: back navigation, adapter ToggleSwitch,
 // and primitives-only Connected, Known, and Discovered device lists.
@@ -18,6 +19,7 @@ Column {
   readonly property color cardFill: Util.alpha(fg, 0.055)
   readonly property color cardBorder: Util.alpha(fg, 0.11)
   readonly property string backGlyph: Commons.I18n.rightToLeft ? "\u203A" : "\u2039"
+  readonly property real rowRadius: SquircleMath.concentricRadius(Style.cornerRadius, Style.spacing.popupPadding, Style.space(12))
 
   readonly property bool hasAnyDevices: controller.connectedRows.length > 0
     || controller.knownRows.length > 0
@@ -128,17 +130,17 @@ Column {
       Repeater {
         model: root.controller.bluetoothEnabled ? root.controller.connectedRows : []
 
-        delegate: Rectangle {
+        delegate: SquircleRect {
           id: connDev
           required property var modelData
           readonly property string pending: root.controller.btPendingAction(modelData.address)
 
           width: btListCol.width
           height: Style.space(36)
-          radius: Math.max(Style.cornerRadius, Style.space(8))
+          radius: root.rowRadius
           color: connMouse.containsMouse ? Util.alpha(Commons.Color.accent, 0.20) : Util.alpha(Commons.Color.accent, 0.14)
-          border.width: 1
-          border.color: Util.alpha(Commons.Color.accent, 0.35)
+          borderWidth: 1
+          borderColor: Util.alpha(Commons.Color.accent, 0.35)
 
           MouseArea {
             id: connMouse
@@ -199,17 +201,17 @@ Column {
       Repeater {
         model: root.controller.bluetoothEnabled ? root.controller.knownRows : []
 
-        delegate: Rectangle {
+        delegate: SquircleRect {
           id: knownDev
           required property var modelData
           readonly property string pending: root.controller.btPendingAction(modelData.address)
 
           width: btListCol.width
           height: Style.space(36)
-          radius: Math.max(Style.cornerRadius, Style.space(8))
+          radius: root.rowRadius
           color: knownMouse.containsMouse ? Util.alpha(root.fg, 0.08) : root.cardFill
-          border.width: 1
-          border.color: root.cardBorder
+          borderWidth: 1
+          borderColor: root.cardBorder
 
           MouseArea {
             id: knownMouse
@@ -240,11 +242,11 @@ Column {
               font.pixelSize: Style.font.caption - 1
             }
 
-            Rectangle {
+            SquircleRect {
               visible: knownDev.pending === ""
               implicitWidth: btForgetLbl.implicitWidth + Style.space(10)
               implicitHeight: Style.space(22)
-              radius: Style.space(6)
+              radius: SquircleMath.concentricRadius(root.rowRadius, Style.space(7), Style.space(5))
               color: btForgetMouse.containsMouse ? Util.alpha(Commons.Color.urgent, 0.25) : Util.alpha(root.fg, 0.08)
 
               PlainText {
@@ -282,7 +284,7 @@ Column {
       Repeater {
         model: root.controller.bluetoothEnabled ? root.controller.discoveredRows : []
 
-        delegate: Rectangle {
+        delegate: SquircleRect {
           id: discDev
           required property var modelData
           readonly property bool isGroup: !!modelData.groupKey
@@ -290,10 +292,10 @@ Column {
 
           width: btListCol.width
           height: Style.space(34)
-          radius: Math.max(Style.cornerRadius, Style.space(8))
+          radius: root.rowRadius
           color: discDevMouse.containsMouse ? Util.alpha(root.fg, 0.08) : root.cardFill
-          border.width: 1
-          border.color: root.cardBorder
+          borderWidth: 1
+          borderColor: root.cardBorder
 
           MouseArea {
             id: discDevMouse

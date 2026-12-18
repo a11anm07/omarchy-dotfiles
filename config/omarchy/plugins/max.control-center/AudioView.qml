@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "SquircleMath.js" as SquircleMath
 
 // Sound drill-down sub-view: back navigation, output volume slider,
 // primitives-only Output & Input device pickers, and microphone mute/volume.
@@ -17,6 +18,7 @@ Column {
   readonly property color cardFill: Util.alpha(fg, 0.055)
   readonly property color cardBorder: Util.alpha(fg, 0.11)
   readonly property string backGlyph: Commons.I18n.rightToLeft ? "\u203A" : "\u2039"
+  readonly property real rowRadius: SquircleMath.concentricRadius(Style.cornerRadius, Style.spacing.popupPadding, Style.space(12))
 
   spacing: Style.space(8)
 
@@ -57,13 +59,13 @@ Column {
   }
 
   // Output volume bar
-  Rectangle {
+  SquircleRect {
     width: parent.width
     height: Style.space(42)
-    radius: Math.max(Style.cornerRadius, Style.space(8))
+    radius: root.rowRadius
     color: root.cardFill
-    border.width: 1
-    border.color: root.cardBorder
+    borderWidth: 1
+    borderColor: root.cardBorder
 
     RowLayout {
       anchors.fill: parent
@@ -159,19 +161,19 @@ Column {
       Repeater {
         model: root.controller.displayAudioSinks
 
-        delegate: Rectangle {
+        delegate: SquircleRect {
           id: sinkRow
           required property var modelData
           readonly property var info: root.controller.sinkRowInfo(modelData)
 
           width: devicesCol.width
           height: Style.space(34)
-          radius: Math.max(Style.cornerRadius, Style.space(8))
+          radius: root.rowRadius
           color: info.selected
             ? Util.alpha(Commons.Color.accent, 0.14)
             : (sinkMouse.containsMouse ? Util.alpha(root.fg, 0.08) : root.cardFill)
-          border.width: 1
-          border.color: info.selected ? Util.alpha(Commons.Color.accent, 0.35) : root.cardBorder
+          borderWidth: 1
+          borderColor: info.selected ? Util.alpha(Commons.Color.accent, 0.35) : root.cardBorder
 
           MouseArea {
             id: sinkMouse
@@ -231,19 +233,19 @@ Column {
       Repeater {
         model: root.controller.displayAudioSources
 
-        delegate: Rectangle {
+        delegate: SquircleRect {
           id: sourceRow
           required property var modelData
           readonly property var info: root.controller.sourceRowInfo(modelData)
 
           width: devicesCol.width
           height: Style.space(34)
-          radius: Math.max(Style.cornerRadius, Style.space(8))
+          radius: root.rowRadius
           color: info.selected
             ? Util.alpha(Commons.Color.accent, 0.14)
             : (sourceMouse.containsMouse ? Util.alpha(root.fg, 0.08) : root.cardFill)
-          border.width: 1
-          border.color: info.selected ? Util.alpha(Commons.Color.accent, 0.35) : root.cardBorder
+          borderWidth: 1
+          borderColor: info.selected ? Util.alpha(Commons.Color.accent, 0.35) : root.cardBorder
 
           MouseArea {
             id: sourceMouse
@@ -287,14 +289,14 @@ Column {
   }
 
   // Microphone mute & volume bar
-  Rectangle {
+  SquircleRect {
     visible: root.controller.hasInput
     width: parent.width
     height: Style.space(42)
-    radius: Math.max(Style.cornerRadius, Style.space(8))
+    radius: root.rowRadius
     color: root.cardFill
-    border.width: 1
-    border.color: root.cardBorder
+    borderWidth: 1
+    borderColor: root.cardBorder
 
     RowLayout {
       anchors.fill: parent

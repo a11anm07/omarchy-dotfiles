@@ -6,6 +6,7 @@ import qs.Ui
 import qs.Commons
 import qs.Commons as Commons
 import "MediaModel.js" as MediaModel
+import "SquircleMath.js" as SquircleMath
 
 // Compact center-bar media pill and clean Omarchy-themed KeyboardPanel
 // matching max.control-center's surface, spacing, and live theme tokens.
@@ -349,7 +350,7 @@ Panel {
 
   readonly property real openPanelIndicatorWidth: pillSurface.implicitWidth - Style.space(12)
 
-  Rectangle {
+  SquircleRect {
     id: pillSurface
     anchors.centerIn: parent
     implicitWidth: pillRow.implicitWidth + Style.space(16)
@@ -361,15 +362,15 @@ Panel {
       if (pillMouse.containsMouse) return Util.alpha(fg, 0.10)
       return Util.alpha(fg, 0.06)
     }
-    border.width: 1
-    border.color: {
+    borderWidth: 1
+    borderColor: {
       var fg = root.bar ? root.bar.barForeground : Commons.Color.popups.text
       return Util.alpha(fg, pillMouse.containsMouse || root.opened ? 0.18 : 0.10)
     }
     scale: pillMouse.pressed ? 0.97 : 1.0
 
     Behavior on color { ColorAnimation { duration: Style.duration(120) } }
-    Behavior on border.color { ColorAnimation { duration: Style.duration(120) } }
+    Behavior on borderColor { ColorAnimation { duration: Style.duration(120) } }
     Behavior on scale { NumberAnimation { duration: Style.duration(100); easing.type: Easing.OutCubic } }
 
     Row {
@@ -377,14 +378,14 @@ Panel {
       anchors.centerIn: parent
       spacing: Style.space(6)
 
-      // Rounded album-art thumbnail
-      Rectangle {
+      // Rounded album-art thumbnail (concentric continuous squircle)
+      SquircleRect {
         id: thumbBox
         width: Style.space(18)
         height: Style.space(18)
-        radius: Style.space(5)
+        radius: SquircleMath.concentricRadius(pillSurface.radius, Style.space(3), Style.space(4))
         anchors.verticalCenter: parent.verticalCenter
-        clip: true
+        maskContent: true
         color: Util.alpha(root.bar ? root.bar.barForeground : Commons.Color.popups.text, 0.12)
 
         SizedImage {
@@ -500,7 +501,8 @@ Panel {
       readonly property color btnHoverFill: Util.alpha(fg, 0.12)
       readonly property color btnIdleFill: Util.alpha(fg, 0.06)
       readonly property color onAccentFg: "#FFFFFF"
-      readonly property real cardRadius: Math.max(Style.cornerRadius, Style.space(10))
+      readonly property real cardRadius: SquircleMath.concentricRadius(Style.cornerRadius, Style.spacing.popupPadding, Style.space(16))
+      readonly property real cardPadding: Style.space(10)
 
       Keys.onEscapePressed: function(event) {
         event.accepted = true
@@ -535,21 +537,21 @@ Panel {
         spacing: Style.space(8)
 
         // Main now-playing card
-        Rectangle {
+        SquircleRect {
           width: parent.width
-          implicitHeight: mainCardCol.implicitHeight + Style.space(24)
+          implicitHeight: mainCardCol.implicitHeight + contentScope.cardPadding * 2
           radius: contentScope.cardRadius
           color: contentScope.cardFill
-          border.width: 1
-          border.color: contentScope.cardBorder
+          borderWidth: 1
+          borderColor: contentScope.cardBorder
 
           Column {
             id: mainCardCol
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: Style.space(12)
-            anchors.rightMargin: Style.space(12)
+            anchors.leftMargin: contentScope.cardPadding
+            anchors.rightMargin: contentScope.cardPadding
             spacing: Style.space(12)
 
             // Top horizontal split: album art left, metadata + transport right
@@ -557,17 +559,17 @@ Panel {
               width: parent.width
               spacing: Style.space(12)
 
-              // Rounded square album art
-              Rectangle {
+              // Rounded square album art (concentric continuous squircle)
+              SquircleRect {
                 id: artCard
                 Layout.preferredWidth: Style.space(88)
                 Layout.preferredHeight: Style.space(88)
                 Layout.alignment: Qt.AlignVCenter
-                radius: Style.space(10)
-                clip: true
+                radius: SquircleMath.concentricRadius(contentScope.cardRadius, contentScope.cardPadding, Style.space(6))
+                maskContent: true
                 color: Util.alpha(contentScope.fg, 0.08)
-                border.width: 1
-                border.color: contentScope.cardBorder
+                borderWidth: 1
+                borderColor: contentScope.cardBorder
 
                 SizedImage {
                   id: panelArt
@@ -833,14 +835,14 @@ Panel {
         }
 
         // Player switcher card (only shown when 2+ MPRIS players are active)
-        Rectangle {
+        SquircleRect {
           visible: root.displayPlayers.length > 1
           width: parent.width
           implicitHeight: switcherCol.implicitHeight + Style.space(16)
           radius: contentScope.cardRadius
           color: contentScope.cardFill
-          border.width: 1
-          border.color: contentScope.cardBorder
+          borderWidth: 1
+          borderColor: contentScope.cardBorder
 
           Column {
             id: switcherCol

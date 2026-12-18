@@ -4,6 +4,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "NetworkModel.js" as NetworkModel
+import "SquircleMath.js" as SquircleMath
 
 // Full-featured Wi-Fi / Network drill-down view inside Control Center:
 // back navigation, QR share & Speed Test buttons, radio switch, live telemetry
@@ -21,6 +22,10 @@ Column {
   readonly property color cardFill: Util.alpha(fg, 0.055)
   readonly property color cardBorder: Util.alpha(fg, 0.11)
   readonly property string backGlyph: Commons.I18n.rightToLeft ? "\u203A" : "\u2039"
+  readonly property real cardRadius: SquircleMath.concentricRadius(Style.cornerRadius, Style.spacing.popupPadding, Style.space(14))
+  readonly property real rowRadius: SquircleMath.concentricRadius(Style.cornerRadius, Style.spacing.popupPadding, Style.space(12))
+  readonly property real pillRadius: SquircleMath.concentricRadius(Style.cornerRadius, Style.spacing.popupPadding, Style.space(9))
+  readonly property real innerBtnRadius: SquircleMath.concentricRadius(rowRadius, Style.space(7), Style.space(5))
   readonly property string headerTitle: {
     if (controller.networkKind === "ethernet") {
       return controller.ethernetSpeed !== ""
@@ -70,15 +75,15 @@ Column {
     }
 
     // Share Wi-Fi QR code button
-    Rectangle {
+    SquircleRect {
       id: qrBtn
       visible: root.controller.canShareWifi
       implicitWidth: Style.space(28)
       implicitHeight: Style.space(26)
-      radius: Style.space(7)
+      radius: root.pillRadius
       color: qrMouse.containsMouse ? Util.alpha(root.fg, 0.14) : Util.alpha(root.fg, 0.07)
-      border.width: 1
-      border.color: qrMouse.containsMouse ? Util.alpha(root.fg, 0.22) : root.cardBorder
+      borderWidth: 1
+      borderColor: qrMouse.containsMouse ? Util.alpha(root.fg, 0.22) : root.cardBorder
 
       PlainText {
         anchors.centerIn: parent
@@ -103,15 +108,15 @@ Column {
     }
 
     // Run Speed Test button
-    Rectangle {
+    SquircleRect {
       id: speedBtn
       visible: root.controller.canRunSpeedTest
       implicitWidth: Style.space(28)
       implicitHeight: Style.space(26)
-      radius: Style.space(7)
+      radius: root.pillRadius
       color: speedMouse.containsMouse ? Util.alpha(root.fg, 0.14) : Util.alpha(root.fg, 0.07)
-      border.width: 1
-      border.color: speedMouse.containsMouse ? Util.alpha(root.fg, 0.22) : root.cardBorder
+      borderWidth: 1
+      borderColor: speedMouse.containsMouse ? Util.alpha(root.fg, 0.22) : root.cardBorder
 
       PlainText {
         anchors.centerIn: parent
@@ -146,14 +151,14 @@ Column {
   }
 
   // Captive portal / limited connectivity banner
-  Rectangle {
+  SquircleRect {
     visible: root.controller.hasCaptivePortal || root.controller.networkLimited
     width: parent.width
     height: Style.space(32)
-    radius: Math.max(Style.cornerRadius, Style.space(8))
+    radius: root.rowRadius
     color: Util.alpha(Commons.Color.warning, portalMouse.containsMouse ? 0.24 : 0.15)
-    border.width: 1
-    border.color: Util.alpha(Commons.Color.warning, 0.4)
+    borderWidth: 1
+    borderColor: Util.alpha(Commons.Color.warning, 0.4)
 
     RowLayout {
       anchors.fill: parent
@@ -190,14 +195,14 @@ Column {
   }
 
   // Live Connection Details card (Ping, Packet Loss, Rates, Totals, Copyable IP & Gateway)
-  Rectangle {
+  SquircleRect {
     visible: root.controller.hasConnectionDetails
     width: parent.width
     implicitHeight: detailsGrid.implicitHeight + Style.space(16)
-    radius: Math.max(Style.cornerRadius, Style.space(9))
+    radius: root.cardRadius
     color: root.cardFill
-    border.width: 1
-    border.color: root.cardBorder
+    borderWidth: 1
+    borderColor: root.cardBorder
 
     GridLayout {
       id: detailsGrid
@@ -323,7 +328,7 @@ Column {
         Repeater {
           model: root.controller.bandAvailable
 
-          delegate: Rectangle {
+          delegate: SquircleRect {
             id: bandPill
             required property string modelData
             readonly property bool isCurrent: root.controller.bandCurrent === modelData
@@ -331,13 +336,13 @@ Column {
 
             width: bandRow.cellW
             height: Style.space(26)
-            radius: Math.max(Style.cornerRadius, Style.space(7))
+            radius: root.pillRadius
             color: isSelected
               ? Util.alpha(Commons.Color.accent, 0.24)
               : (isCurrent ? Util.alpha(Commons.Color.accent, 0.12)
                 : (bandPillMouse.containsMouse ? Util.alpha(root.fg, 0.10) : root.cardFill))
-            border.width: 1
-            border.color: isSelected
+            borderWidth: 1
+            borderColor: isSelected
               ? Util.alpha(Commons.Color.accent, 0.55)
               : (isCurrent ? Util.alpha(Commons.Color.accent, 0.30) : root.cardBorder)
 
@@ -391,19 +396,19 @@ Column {
       Repeater {
         model: root.controller.dnsProviders
 
-        delegate: Rectangle {
+        delegate: SquircleRect {
           id: dnsPill
           required property string modelData
           readonly property bool isActive: root.controller.dnsEffective === modelData
 
           width: dnsRow.cellW
           height: Style.space(26)
-          radius: Math.max(Style.cornerRadius, Style.space(7))
+          radius: root.pillRadius
           color: isActive
             ? Util.alpha(Commons.Color.accent, 0.22)
             : (dnsMouse.containsMouse ? Util.alpha(root.fg, 0.10) : root.cardFill)
-          border.width: 1
-          border.color: isActive ? Util.alpha(Commons.Color.accent, 0.55) : root.cardBorder
+          borderWidth: 1
+          borderColor: isActive ? Util.alpha(Commons.Color.accent, 0.55) : root.cardBorder
 
           PlainText {
             anchors.centerIn: parent
@@ -501,15 +506,15 @@ Column {
             topPadding: index === 0 ? Style.space(2) : Style.space(8)
           }
 
-          Rectangle {
+          SquircleRect {
             width: parent.width
             implicitHeight: rowCol.implicitHeight + Style.space(10)
-            radius: Math.max(Style.cornerRadius, Style.space(8))
+            radius: root.rowRadius
             color: modelData.connected
               ? Util.alpha(Commons.Color.accent, 0.14)
               : (rowMouse.containsMouse ? Util.alpha(root.fg, 0.08) : root.cardFill)
-            border.width: 1
-            border.color: modelData.connected
+            borderWidth: 1
+            borderColor: modelData.connected
               ? Util.alpha(Commons.Color.accent, 0.35)
               : (netDelegate.showPasswordBox ? Util.alpha(Commons.Color.accent, 0.4) : root.cardBorder)
 
@@ -585,11 +590,11 @@ Column {
                   }
 
                   // Disconnect button on connected network
-                  Rectangle {
+                  SquircleRect {
                     visible: netDelegate.modelData.connected && !netDelegate.isRowBusy
                     implicitWidth: discLabel.implicitWidth + Style.space(12)
                     implicitHeight: Style.space(22)
-                    radius: Style.space(6)
+                    radius: root.innerBtnRadius
                     color: discMouse.containsMouse ? Util.alpha(root.fg, 0.16) : Util.alpha(root.fg, 0.09)
 
                     PlainText {
@@ -614,11 +619,11 @@ Column {
                   }
 
                   // Forget button on known disconnected network
-                  Rectangle {
+                  SquircleRect {
                     visible: netDelegate.canForget && !netDelegate.isRowBusy
                     implicitWidth: forgetLabel.implicitWidth + Style.space(10)
                     implicitHeight: Style.space(22)
-                    radius: Style.space(6)
+                    radius: root.innerBtnRadius
                     color: forgetMouse.containsMouse ? Util.alpha(Commons.Color.urgent, 0.25) : Util.alpha(root.fg, 0.08)
 
                     PlainText {
@@ -702,10 +707,10 @@ Column {
                     onAccepted: root.controller.submitPasswordPrompt()
                   }
 
-                  Rectangle {
+                  SquircleRect {
                     implicitWidth: Style.space(26)
                     implicitHeight: Style.space(26)
-                    radius: Style.space(6)
+                    radius: root.innerBtnRadius
                     color: eyeMouse.containsMouse ? Util.alpha(root.fg, 0.14) : Util.alpha(root.fg, 0.08)
 
                     PlainText {
@@ -739,10 +744,10 @@ Column {
 
                   Item { Layout.fillWidth: true }
 
-                  Rectangle {
+                  SquircleRect {
                     implicitWidth: cancelLbl.implicitWidth + Style.space(14)
                     implicitHeight: Style.space(24)
-                    radius: Style.space(6)
+                    radius: root.innerBtnRadius
                     color: cancelMouse.containsMouse ? Util.alpha(root.fg, 0.14) : Util.alpha(root.fg, 0.08)
 
                     PlainText {
@@ -762,10 +767,11 @@ Column {
                     }
                   }
 
-                  Rectangle {
+                  SquircleRect {
+                    id: joinBtn
                     implicitWidth: joinLbl.implicitWidth + Style.space(16)
                     implicitHeight: Style.space(24)
-                    radius: Style.space(6)
+                    radius: root.innerBtnRadius
                     readonly property bool canSubmit: root.controller.passwordText.length > 0
                       && (!root.controller.passwordNeedsIdentity || root.controller.identityText.trim().length > 0)
                     color: canSubmit
@@ -776,7 +782,7 @@ Column {
                       id: joinLbl
                       anchors.centerIn: parent
                       text: root.strings.t("cc.wifi.connect")
-                      color: parent.canSubmit ? "#FFFFFF" : root.mutedFg
+                      color: joinBtn.canSubmit ? "#FFFFFF" : root.mutedFg
                       font.pixelSize: Style.font.caption
                       font.bold: true
                     }
@@ -784,7 +790,7 @@ Column {
                     MouseArea {
                       id: joinMouse
                       anchors.fill: parent
-                      enabled: parent.canSubmit && !root.controller.wifiBusy
+                      enabled: joinBtn.canSubmit && !root.controller.wifiBusy
                       hoverEnabled: true
                       cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                       onClicked: root.controller.submitPasswordPrompt()
