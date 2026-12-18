@@ -42,6 +42,17 @@ function playerKey(player) {
   return String(player.dbusName || player.identity || player.desktopEntry || "")
 }
 
+function isSpotifyDesktop(player) {
+  if (!player) return false
+  var dbus = player.dbusName ? String(player.dbusName).toLowerCase() : ""
+  var entry = player.desktopEntry ? String(player.desktopEntry).toLowerCase() : ""
+  var ident = player.identity ? String(player.identity).toLowerCase() : ""
+  return dbus === "org.mpris.mediaplayer2.spotify"
+    || dbus.indexOf("org.mpris.mediaplayer2.spotify.") === 0
+    || entry === "spotify"
+    || ident === "spotify"
+}
+
 function playerLabel(player) {
   if (!player) return ""
   var raw = String(player.identity || player.desktopEntry || player.dbusName || "").trim()

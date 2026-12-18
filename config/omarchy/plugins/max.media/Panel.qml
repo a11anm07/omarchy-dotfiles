@@ -126,17 +126,19 @@ Panel {
     ? true
     : (!!activePlayer && (!!activePlayer.canTogglePlaying || !!activePlayer.canPlay || !!activePlayer.canPause))
 
+  readonly property bool isSpotifyDesktop: !previewMode && MediaModel.isSpotifyDesktop(activePlayer)
+
   readonly property bool shuffleSupported: previewMode
     ? true
-    : (!!activePlayer && !!activePlayer.shuffleSupported && !!activePlayer.canControl)
+    : (!!activePlayer && !isSpotifyDesktop && !!activePlayer.shuffleSupported && !!activePlayer.canControl)
 
   readonly property bool shuffleEnabled: previewMode
     ? previewShuffle
-    : (!!activePlayer && !!activePlayer.shuffle)
+    : (!!activePlayer && !isSpotifyDesktop && !!activePlayer.shuffle)
 
   readonly property bool loopSupported: previewMode
     ? true
-    : (!!activePlayer && !!activePlayer.loopSupported && !!activePlayer.canControl)
+    : (!!activePlayer && !isSpotifyDesktop && !!activePlayer.loopSupported && !!activePlayer.canControl)
 
   readonly property int loopStateValue: {
     if (previewMode) {
@@ -144,7 +146,7 @@ Panel {
       if (previewLoop === 2) return MprisLoopState.Track
       return MprisLoopState.None
     }
-    return activePlayer ? activePlayer.loopState : MprisLoopState.None
+    return (activePlayer && !isSpotifyDesktop) ? activePlayer.loopState : MprisLoopState.None
   }
 
   readonly property real effectivePosition: {
