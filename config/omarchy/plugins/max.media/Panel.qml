@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Mpris
 import qs.Ui
 import qs.Commons
@@ -33,6 +34,8 @@ Panel {
 
   property string preferredKey: MediaModel.getPreferredKey()
   property var pendingSkipOsd: null
+  property int stockIconRevision: 0
+  property string pendingIconCacheKey: ""
   property real wheelAccumulator: 0
   property real currentPosition: 0
   property bool seeking: false
@@ -235,22 +238,119 @@ Panel {
     return themed ? themed : ""
   }
 
-  readonly property url sourceIconUrl: {
+  function syncStockIcon() {
+    stockIconRevision += 1
+  }
+
+  function broadcastSyncStockIcon() {
+    var items = root.bar && typeof root.bar.moduleWidgets === "function"
+      ? root.bar.moduleWidgets(root.moduleName) : []
+    if (!items || items.length === 0) {
+      syncStockIcon()
+      return
+    }
+    for (var i = 0; i < items.length; i++) {
+      if (items[i] && typeof items[i].syncStockIcon === "function")
+        items[i].syncStockIcon()
+    }
+  }
+
+  // Ordered candidate icon names and any explicit non-theme absolute icon path
+  // for the focused player, preferring stock system icons over Omarchy's
+  // accent-recolored overrides in ~/.local/share/icons.
+  readonly property var sourceIconSpec: {
     var appsRevision = DesktopEntries && DesktopEntries.applications ? DesktopEntries.applications.values.length : 0
     var target = previewMode
       ? { desktopEntry: previewSource, identity: previewSource, dbusName: "" }
       : activePlayer
-    if (!target) return ""
+    if (!target) return { directUrl: "", names: [] }
+
     var candidates = MediaModel.playerIconCandidates(target)
+    var names = []
+    var directUrl = ""
+
+    function pushName(raw) {
+      var clean = MediaModel.sanitizeIconName(raw)
+      if (clean && names.indexOf(clean) === -1) names.push(clean)
+    }
+
     for (var i = 0; i < candidates.length; i++) {
       var cand = candidates[i]
       var entry = DesktopEntries.byId(cand) || DesktopEntries.heuristicLookup(cand)
       if (entry && entry.icon) {
-        var resolved = resolveIconName(entry.icon)
-        if (resolved) return resolved
+        var iconStr = String(entry.icon).trim()
+        if (iconStr.charAt(0) === "/" && iconStr.indexOf("/.local/share/icons/") === -1 && directUrl === "")
+          directUrl = Util.fileUrl(iconStr)
+        else
+          pushName(iconStr)
       }
-      var direct = resolveIconName(cand)
-      if (direct) return direct
+      pushName(cand)
+    }
+    return { directUrl: directUrl, names: names }
+  }
+
+  readonly property string sourceIconCacheKey: sourceIconSpec.names.join("|")
+
+  function ensureStockIconResolved() {
+    var spec = sourceIconSpec
+    if (spec.directUrl !== "" || spec.names.length === 0) return
+    var key = sourceIconCacheKey
+    if (MediaModel.hasStockIcon(key)) return
+    if (stockIconProcess.running) return
+    pendingIconCacheKey = key
+    stockIconProcess.command = [
+      "sh", "-c",
+      'for name in "$@"; do ' +
+      'for p in ' +
+      '"/usr/share/icons/hicolor/scalable/apps/$name.svg" ' +
+      '"/usr/share/icons/hicolor/256x256/apps/$name.png" ' +
+      '"/usr/share/icons/hicolor/128x128/apps/$name.png" ' +
+      '"/usr/share/icons/hicolor/64x64/apps/$name.png" ' +
+      '"/usr/share/icons/hicolor/48x48/apps/$name.png" ' +
+      '"/usr/share/pixmaps/$name.svg" ' +
+      '"/usr/share/pixmaps/$name.png" ' +
+      '"/var/lib/flatpak/exports/share/icons/hicolor/scalable/apps/$name.svg" ' +
+      '"/var/lib/flatpak/exports/share/icons/hicolor/128x128/apps/$name.png"; do ' +
+      'if [ -f "$p" ]; then printf "%s\\n" "$p"; exit 0; fi; ' +
+      'done; done',
+      "sh"
+    ].concat(spec.names)
+    stockIconProcess.running = true
+  }
+
+  onSourceIconCacheKeyChanged: ensureStockIconResolved()
+
+  Process {
+    id: stockIconProcess
+    stdout: StdioCollector {
+      onStreamFinished: {
+        var found = String(text || "").trim().split("\n")[0] || ""
+        MediaModel.setStockIcon(root.pendingIconCacheKey, found)
+        root.broadcastSyncStockIcon()
+      }
+    }
+    onExited: {
+      if (root.pendingIconCacheKey && !MediaModel.hasStockIcon(root.pendingIconCacheKey)) {
+        MediaModel.setStockIcon(root.pendingIconCacheKey, "")
+        root.broadcastSyncStockIcon()
+      }
+      root.pendingIconCacheKey = ""
+      if (root.sourceIconCacheKey && !MediaModel.hasStockIcon(root.sourceIconCacheKey))
+        root.ensureStockIconResolved()
+    }
+  }
+
+  readonly property url sourceIconUrl: {
+    var rev = stockIconRevision
+    var spec = sourceIconSpec
+    if (spec.directUrl !== "") return spec.directUrl
+    var key = sourceIconCacheKey
+    if (!key || !MediaModel.hasStockIcon(key)) return ""
+    var stockPath = MediaModel.getStockIcon(key)
+    if (stockPath) return Util.fileUrl(stockPath)
+    for (var i = 0; i < spec.names.length; i++) {
+      var fallback = resolveIconName(spec.names[i])
+      if (fallback) return fallback
     }
     return ""
   }
@@ -367,7 +467,10 @@ Panel {
     }
   }
 
-  Component.onCompleted: syncPreferredKey()
+  Component.onCompleted: {
+    syncPreferredKey()
+    ensureStockIconResolved()
+  }
   onRawMprisPlayersChanged: {
     if (!previewMode && MediaModel.prunePreferredKey(rawMprisPlayers, keyForPlayer))
       broadcastSyncPreferredKey()

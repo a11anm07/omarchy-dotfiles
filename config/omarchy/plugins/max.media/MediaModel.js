@@ -200,3 +200,27 @@ function osdMessage(player, fallback) {
   var label = playerLabel(player)
   return label || (fallback ? String(fallback) : "")
 }
+
+function sanitizeIconName(name) {
+  var value = String(name || "").trim()
+  if (!value || value.indexOf("..") !== -1) return ""
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value) ? value : ""
+}
+
+var stockIconCache = {}
+
+function hasStockIcon(cacheKey) {
+  var key = String(cacheKey || "")
+  return key !== "" && Object.prototype.hasOwnProperty.call(stockIconCache, key)
+}
+
+function getStockIcon(cacheKey) {
+  var key = String(cacheKey || "")
+  return hasStockIcon(key) ? stockIconCache[key] : ""
+}
+
+function setStockIcon(cacheKey, path) {
+  var key = String(cacheKey || "")
+  if (!key) return
+  stockIconCache[key] = path ? String(path).trim() : ""
+}
