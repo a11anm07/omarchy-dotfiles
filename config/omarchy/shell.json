@@ -51,7 +51,8 @@
   },
   "disabledPlugins": [
     "omarchy.lock",
-    "omarchy.dock"
+    "omarchy.dock",
+    "omarchy.osd"
   ],
   "dock": {
     "visibility": "off"
@@ -66,7 +67,13 @@
     },
     {
       "id": "jmihbay.better-lock"
+    },
+    {
+      "id": "max.osd"
     }
   ],
-  "version": 1
+  "version": 1,
+  "cloneSourceRestores": [
+    "max.osd"
+  ]
 }

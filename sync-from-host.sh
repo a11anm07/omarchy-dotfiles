@@ -91,8 +91,8 @@ for s in omarchy-theme-picker omarchy-focus-mode flatpak-fzf-install flatpak-fzf
   [[ -f "$REPO_DIR/bin/$s" ]] && chmod +x "$REPO_DIR/bin/$s"
 done
 
-log "Syncing 9 custom max.* plugins..."
-for p in max.audio max.bluetooth max.clock max.control-center max.lock max.media max.network max.power max.workspaces; do
+log "Syncing 10 custom max.* plugins..."
+for p in max.audio max.bluetooth max.clock max.control-center max.lock max.media max.network max.osd max.power max.workspaces; do
   sync_dir "$CONFIG_HOME/omarchy/plugins/$p" "$REPO_DIR/config/omarchy/plugins/$p"
 done
 
