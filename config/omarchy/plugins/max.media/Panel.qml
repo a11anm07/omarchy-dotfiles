@@ -127,7 +127,11 @@ Panel {
     ? true
     : (!!activePlayer && (!!activePlayer.canTogglePlaying || !!activePlayer.canPlay || !!activePlayer.canPause))
 
-  readonly property bool isSpotifyDesktop: !previewMode && MediaModel.isSpotifyDesktop(activePlayer)
+  readonly property bool isSpotifyDesktop: !previewMode && !!activePlayer && MediaModel.isSpotifyDesktop({
+    dbusName: activePlayer.dbusName,
+    desktopEntry: activePlayer.desktopEntry,
+    identity: activePlayer.identity
+  })
 
   readonly property bool shuffleSupported: previewMode
     ? true
@@ -640,6 +644,7 @@ Panel {
                     scale: shuffleMouse.pressed && root.shuffleSupported ? 0.92 : 1.0
 
                     Behavior on color { ColorAnimation { duration: Style.duration(110) } }
+                    Behavior on opacity { NumberAnimation { duration: Style.duration(110) } }
                     Behavior on scale { NumberAnimation { duration: Style.duration(100); easing.type: Easing.OutCubic } }
 
                     PlainText {
@@ -652,6 +657,7 @@ Panel {
                     MouseArea {
                       id: shuffleMouse
                       anchors.fill: parent
+                      enabled: root.shuffleSupported
                       hoverEnabled: true
                       cursorShape: root.shuffleSupported ? Qt.PointingHandCursor : Qt.ArrowCursor
                       onClicked: root.toggleShuffle()
@@ -768,6 +774,7 @@ Panel {
                     scale: repeatMouse.pressed && root.loopSupported ? 0.92 : 1.0
 
                     Behavior on color { ColorAnimation { duration: Style.duration(110) } }
+                    Behavior on opacity { NumberAnimation { duration: Style.duration(110) } }
                     Behavior on scale { NumberAnimation { duration: Style.duration(100); easing.type: Easing.OutCubic } }
 
                     PlainText {
@@ -780,6 +787,7 @@ Panel {
                     MouseArea {
                       id: repeatMouse
                       anchors.fill: parent
+                      enabled: root.loopSupported
                       hoverEnabled: true
                       cursorShape: root.loopSupported ? Qt.PointingHandCursor : Qt.ArrowCursor
                       onClicked: root.cycleLoop()

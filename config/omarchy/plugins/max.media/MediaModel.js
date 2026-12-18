@@ -50,6 +50,7 @@ function isSpotifyDesktop(player) {
   return dbus === "org.mpris.mediaplayer2.spotify"
     || dbus.indexOf("org.mpris.mediaplayer2.spotify.") === 0
     || entry === "spotify"
+    || entry === "com.spotify.client"
     || ident === "spotify"
 }
 
